@@ -1,0 +1,8 @@
+# OwnFM — top-level compose.
+
+# M0: skeleton only. Milestone agents wire real services:
+#   M1 adds `server`   (TypeScript backend, SQLite)
+#   M2 adds `liquidsoap` + `icecast` sidecars (per-station MP3 mounts)
+# Keep the two-mode guarantee: broadcast stations stay live, personal stays endless.
+
+services: {}

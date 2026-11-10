@@ -1,0 +1,34 @@
+# OS noise
+Thumbs.db
+.DS_Store
+
+# Server (TypeScript/Node)
+node_modules/
+dist/
+build/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+
+# Web player
+web/node_modules/
+web/dist/
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.iml
+.idea/
+
+# Engine runtime state
+engine/state/
+*.pid
+
+# SQLite
+*.sqlite
+*.sqlite-journal
+*.db
