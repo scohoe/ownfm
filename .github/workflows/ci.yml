@@ -27,18 +27,16 @@ jobs:
   server:
     name: server (typecheck + tests)
     runs-on: ubuntu-latest
-    # Activates automatically when M1 lands code in server/
-    if: ${{ hashFiles('server/package.json') != '' }}
+    # Self-skips until M1 lands server/package.json
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: server/package-lock.json
-      - name: Build & test
+      - name: Build & test (wires up in M1)
         working-directory: server
         run: |
+          if [ ! -f package.json ]; then
+            echo "No server project yet — arrives in M1. Skipping."
+            exit 0
+          fi
           npm ci
           npm run typecheck --if-present
           npm test --if-present
@@ -46,16 +44,15 @@ jobs:
   android:
     name: android (lint)
     runs-on: ubuntu-latest
-    # Activates automatically when M6 lands a Gradle project
-    if: ${{ hashFiles('android/build.gradle*') != '' }}
+    # Self-skips until M6 lands a Gradle project
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      - name: Lint
+      - name: Lint (wires up in M6)
         working-directory: android
         run: |
+          if ! ls build.gradle* >/dev/null 2>&1; then
+            echo "No android project yet — arrives in M6. Skipping."
+            exit 0
+          fi
           chmod +x gradlew
           ./gradlew lint
