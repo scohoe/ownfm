@@ -31,4 +31,9 @@ engine/state/
 # SQLite
 *.sqlite
 *.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
 *.db
+
+# TS build info
+*.tsbuildinfo
