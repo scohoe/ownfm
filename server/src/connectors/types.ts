@@ -11,6 +11,8 @@ export interface ConnectionAuth {
   token?: string;
   // plex
   plexToken?: string;
+  // jellyfin
+  userId?: string;
 }
 
 export interface Connection {

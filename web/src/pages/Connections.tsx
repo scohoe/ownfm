@@ -11,6 +11,36 @@ export default function Connections() {
   const [form, setForm] = useState({ type: "subsonic", name: "", baseUrl: "", username: "", password: "" });
   const [meta, setMeta] = useState<Record<string, Meta>>({});
   const [err, setErr] = useState("");
+  const [plexPin, setPlexPin] = useState<{ id: number; code: string; authUrl: string } | null>(null);
+  const [plexStatus, setPlexStatus] = useState("");
+
+  async function connectPlex() {
+    setErr("");
+    try {
+      const pin = await api<{ id: number; code: string; authUrl: string }>("/api/connections/plex/pin", { method: "POST", body: "{}" });
+      setPlexPin(pin);
+      setPlexStatus("Waiting for authorization…");
+      // poll
+      const interval = setInterval(async () => {
+        try {
+          const r = await api<{ claimed: boolean; authToken: string | null }>(`/api/connections/plex/pin/${pin.id}`);
+          if (r.claimed && r.authToken) {
+            clearInterval(interval);
+            setPlexPin(null);
+            const serverUrl = prompt("Plex token obtained. Enter your Plex server URL (e.g. http://host:32400):");
+            if (!serverUrl) { setPlexStatus("Cancelled."); return; }
+            const name = prompt("Connection name:", "Plex") || "Plex";
+            await api("/api/connections", {
+              method: "POST",
+              body: JSON.stringify({ type: "plex", name, baseUrl: serverUrl, auth: { plexToken: r.authToken } }),
+            });
+            setPlexStatus("Connected!");
+            await load();
+          }
+        } catch (e: any) { setPlexStatus("Poll error: " + e.message); }
+      }, 3000);
+    } catch (e: any) { setErr(e.message); }
+  }
 
   async function load() {
     setConns(await api<Connection[]>("/api/connections"));
@@ -67,6 +97,20 @@ export default function Connections() {
         <label>Password<input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>
         <button>Add</button>
       </form>
+
+      <div className="card">
+        <h3>Connect Plex account</h3>
+        <p className="muted">Uses plex.tv PIN flow. After authorizing, you'll be asked for your Plex server URL.</p>
+        <button onClick={connectPlex} disabled={!!plexPin}>Connect with Plex</button>
+        {plexPin && (
+          <div className="meta">
+            <div>Code: <strong>{plexPin.code}</strong></div>
+            <div><a href={plexPin.authUrl} target="_blank" rel="noreferrer">Open Plex authorization page</a></div>
+            <div>{plexStatus}</div>
+          </div>
+        )}
+        {!plexPin && plexStatus && <div className="muted">{plexStatus}</div>}
+      </div>
 
       <div className="grid">
         {conns.map((c) => (

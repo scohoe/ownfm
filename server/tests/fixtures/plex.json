@@ -1,0 +1,16 @@
+{
+  "sections": { "MediaContainer": { "Directory": [ { "key": "1", "type": "artist", "title": "Music", "size": 100 } ] } },
+  "genres": { "MediaContainer": { "Directory": [ { "title": "Rock", "size": 4 }, { "title": "Jazz", "size": 2 } ] } },
+  "tracksRock": { "MediaContainer": { "Metadata": [
+    { "ratingKey": "p1", "title": "P Song One", "grandparentTitle": "Band A", "parentTitle": "Album X", "year": 1975, "duration": 240000, "Genre": [ { "tag": "Rock" } ], "Media": [ { "Part": [ { "key": "/library/parts/1/file.mp3" } ] } ], "thumb": "/thumb/p1" },
+    { "ratingKey": "p2", "title": "P Song Two", "grandparentTitle": "Band B", "parentTitle": "Album Y", "year": 1978, "duration": 200000, "Genre": [ { "tag": "Rock" } ], "Media": [ { "Part": [ { "key": "/library/parts/2/file.mp3" } ] } ] }
+  ] } },
+  "tracksAll": { "MediaContainer": { "Metadata": [
+    { "ratingKey": "p1", "title": "P Song One", "grandparentTitle": "Band A", "parentTitle": "Album X", "year": 1975, "duration": 240000, "Genre": [ { "tag": "Rock" } ], "Media": [ { "Part": [ { "key": "/library/parts/1/file.mp3" } ] } ] },
+    { "ratingKey": "p4", "title": "P Jazz", "grandparentTitle": "Quartet", "parentTitle": "Blue", "year": 1959, "duration": 300000, "Genre": [ { "tag": "Jazz" } ], "Media": [ { "Part": [ { "key": "/library/parts/4/file.mp3" } ] } ] }
+  ] } },
+  "playlists": { "MediaContainer": { "Metadata": [ { "ratingKey": "pl1", "title": "My Mix", "leafCount": 1 } ] } },
+  "playlistItems": { "MediaContainer": { "Metadata": [
+    { "ratingKey": "p2", "title": "P Song Two", "grandparentTitle": "Band B", "parentTitle": "Album Y", "year": 1978, "duration": 200000, "Genre": [ { "tag": "Rock" } ], "Media": [ { "Part": [ { "key": "/library/parts/2/file.mp3" } ] } ] }
+  ] } }
+}

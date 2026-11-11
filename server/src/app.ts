@@ -193,6 +193,38 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     });
   }
 
+  // Plex PIN (OAuth) flow helpers
+  const plexPins = new Map<number, string>(); // pinId -> clientId
+  app.post("/api/connections/plex/pin", guard, async (_req, reply) => {
+    const clientId = (globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2));
+    const res = await fetch("https://plex.tv/api/v2/pins?strong=true", {
+      method: "POST",
+      headers: {
+        "X-Plex-Client-Identifier": clientId,
+        "X-Plex-Product": "OwnFM",
+        "X-Plex-Version": "0.1.0",
+        "Accept": "application/json",
+      },
+    });
+    if (!res.ok) return reply.code(502).send({ error: `plex pin create failed: ${res.status}` });
+    const data = await res.json();
+    plexPins.set(data.id, clientId);
+    const authUrl = `https://app.plex.tv/auth#?clientID=${encodeURIComponent(clientId)}&code=${encodeURIComponent(data.code)}&context[device][product]=OwnFM`;
+    return { id: data.id, code: data.code, clientId, authUrl };
+  });
+  app.get("/api/connections/plex/pin/:id", guard, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const clientId = plexPins.get(Number(id));
+    if (!clientId) return reply.code(404).send({ error: "unknown pin" });
+    const res = await fetch(`https://plex.tv/api/v2/pins/${id}`, {
+      headers: { "X-Plex-Client-Identifier": clientId, "Accept": "application/json" },
+    });
+    if (!res.ok) return reply.code(502).send({ error: `plex pin poll failed: ${res.status}` });
+    const data = await res.json();
+    if (data.authToken) plexPins.delete(Number(id));
+    return { id: data.id, claimed: !!data.authToken, authToken: data.authToken ?? null };
+  });
+
   // graceful shutdown
   app.addHook("onClose", async () => {
     db.close();

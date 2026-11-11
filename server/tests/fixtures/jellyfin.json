@@ -1,0 +1,16 @@
+{
+  "systemInfo": { "Id": "srv", "ServerName": "JF", "Version": "10.9.0" },
+  "auth": { "AccessToken": "tok-abc", "User": { "Id": "u1", "Name": "admin" } },
+  "me": { "Id": "u1", "Name": "admin" },
+  "genres": { "Items": [ { "Name": "Rock", "ChildCount": 3 }, { "Name": "Jazz", "ChildCount": 1 } ], "TotalRecordCount": 2 },
+  "itemsRock": { "Items": [
+    { "Id": "j1", "Name": "J Song One", "Artists": ["Band A"], "Album": "Album X", "Genres": ["Rock"], "ProductionYear": 1975, "RunTimeTicks": 2400000000, "ImageTags": { "Primary": "p" } },
+    { "Id": "j2", "Name": "J Song Two", "Artists": ["Band B"], "Album": "Album Y", "Genres": ["Rock"], "ProductionYear": 1978, "RunTimeTicks": 2000000000 }
+  ], "TotalRecordCount": 2 },
+  "itemsAll": { "Items": [
+    { "Id": "j1", "Name": "J Song One", "Artists": ["Band A"], "Album": "Album X", "Genres": ["Rock"], "ProductionYear": 1975, "RunTimeTicks": 2400000000 },
+    { "Id": "j4", "Name": "J Jazz", "Artists": ["Quartet"], "Album": "Blue", "Genres": ["Jazz"], "ProductionYear": 1959, "RunTimeTicks": 3000000000 }
+  ], "TotalRecordCount": 2 },
+  "playlists": { "Items": [ { "Id": "pl1", "Name": "My Mix", "ChildCount": 1 } ], "TotalRecordCount": 1 },
+  "playlistItems": { "Items": [ { "Id": "j2", "Name": "J Song Two", "Artists": ["Band B"], "Album": "Album Y", "Genres": ["Rock"], "ProductionYear": 1978, "RunTimeTicks": 2000000000 } ] }
+}
