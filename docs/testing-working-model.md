@@ -42,6 +42,10 @@ In the UI → **Connections → Add media server** (or Plex "Connect with Plex")
 - Jellyfin: type `Jellyfin`, base URL `http://<jf>:8096`, username/password.
 - Plex: use "Connect with Plex" (PIN flow) or paste a token.
 
+> **Important:** the base URL must be reachable from inside the OwnFM container.
+> `http://localhost:...` refers to the container itself, not your host. Use the
+> host's LAN IP or `http://host.docker.internal:<port>`.
+
 Click **Test** (should report OK) then **Load library** to confirm genres/decades/playlists.
 
 ## 4. Create a station

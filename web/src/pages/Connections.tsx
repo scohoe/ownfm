@@ -73,8 +73,10 @@ export default function Connections() {
   }
   async function remove(id: string) {
     if (!confirm("Delete connection?")) return;
-    await api(`/api/connections/${id}`, { method: "DELETE" });
-    await load();
+    try {
+      await api(`/api/connections/${id}`, { method: "DELETE" });
+      await load();
+    } catch (e: any) { setErr(e.message); }
   }
 
   return (
@@ -93,6 +95,7 @@ export default function Connections() {
         </label>
         <label>Name<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></label>
         <label>Base URL<input value={form.baseUrl} onChange={(e) => setForm({ ...form, baseUrl: e.target.value })} placeholder="http://host:4533" required /></label>
+        <div className="muted" style={{ fontSize: 12 }}>Must be reachable from the OwnFM container. Use the host's LAN IP or host.docker.internal, not localhost.</div>
         <label>Username<input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} /></label>
         <label>Password<input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>
         <button>Add</button>

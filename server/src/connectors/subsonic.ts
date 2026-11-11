@@ -59,7 +59,7 @@ export class SubsonicConnector implements Connector {
       const sr = await this.request("ping");
       return { ok: true, serverVersion: sr.version };
     } catch (e) {
-      return { ok: false, error: (e as Error).message };
+      return { ok: false, error: `${(e as Error).message} (url: ${this.baseUrl()})` };
     }
   }
 
