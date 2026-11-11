@@ -9,7 +9,8 @@ export function setToken(t: string | null) {
 }
 
 export async function api<T = any>(path: string, init: RequestInit = {}): Promise<T> {
-  const headers: Record<string, string> = { "Content-Type": "application/json", ...(init.headers as any) };
+  const headers: Record<string, string> = { ...(init.headers as any) };
+  if (init.body) headers["Content-Type"] = "application/json";
   const t = getToken();
   if (t) headers["Authorization"] = `Bearer ${t}`;
   const res = await fetch(API_BASE + path, { ...init, headers });
