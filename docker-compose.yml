@@ -1,8 +1,25 @@
 # OwnFM — top-level compose.
+# M1: server service. M2 adds liquidsoap + icecast sidecars.
 
-# M0: skeleton only. Milestone agents wire real services:
-#   M1 adds `server`   (TypeScript backend, SQLite)
-#   M2 adds `liquidsoap` + `icecast` sidecars (per-station MP3 mounts)
-# Keep the two-mode guarantee: broadcast stations stay live, personal stays endless.
+services:
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    image: ownfm-server:dev
+    ports:
+      - "${SERVER_PORT:-4550}:4550"
+    environment:
+      SERVER_PORT: "4550"
+      DATABASE_PATH: /data/ownfm.sqlite
+      DATA_DIR: /data
+      # Leave ADMIN_PASSWORD empty for open/dev mode; set it (with ADMIN_USER) to lock down.
+      ADMIN_USER: ${ADMIN_USER:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      JWT_SECRET: ${JWT_SECRET:-ownfm-dev-secret-change-me}
+    volumes:
+      - ownfm_data:/data
+    restart: unless-stopped
 
-services: {}
+volumes:
+  ownfm_data:

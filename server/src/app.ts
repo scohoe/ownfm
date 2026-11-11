@@ -1,0 +1,152 @@
+import Fastify, { type FastifyInstance } from "fastify";
+import cors from "@fastify/cors";
+import { openDb, type Db } from "./db.js";
+import { ConnectionService } from "./connections/service.js";
+import { StationService } from "./stations/service.js";
+import { Scheduler } from "./stations/scheduler.js";
+import { createConnector } from "./connectors/index.js";
+import { authPreHandler, issueToken, openMode } from "./auth.js";
+import { CreateConnectionSchema, PatchConnectionSchema } from "./stations/schema.js";
+import { CreateStationSchema, PatchStationSchema } from "./stations/schema.js";
+import type { Connection } from "./connectors/types.js";
+import { z } from "zod";
+
+export interface AppOptions {
+  db?: Db;
+  dbPath?: string;
+  connectorFactory?: (c: Connection) => ReturnType<typeof createConnector>;
+}
+
+export function buildApp(opts: AppOptions = {}): FastifyInstance {
+  const db = opts.db ?? openDb(opts.dbPath ?? ":memory:");
+  const connections = new ConnectionService(db);
+  const stations = new StationService(db);
+  const connectorFactory = opts.connectorFactory ?? createConnector;
+  const scheduler = new Scheduler(db, connections, connectorFactory);
+
+  const app = Fastify({ logger: false });
+  app.register(cors, { origin: true });
+
+  // health
+  app.get("/healthz", async () => ({ ok: true, openMode: openMode() }));
+
+  // auth
+  app.post("/api/auth/login", async (req, reply) => {
+    if (openMode()) {
+      const token = await issueToken("dev");
+      return { token, openMode: true };
+    }
+    const body = z.object({ username: z.string(), password: z.string() }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: "bad body" });
+    if (body.data.username !== (process.env.ADMIN_USER ?? "admin") || body.data.password !== (process.env.ADMIN_PASSWORD ?? "")) {
+      return reply.code(401).send({ error: "invalid credentials" });
+    }
+    const token = await issueToken(body.data.username);
+    return { token, openMode: false };
+  });
+
+  // protected scope
+  const guard = { preHandler: authPreHandler };
+
+  // connections
+  app.get("/api/connections", guard, async () => connections.list());
+  app.get("/api/connections/:id", guard, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const c = connections.get(id);
+    if (!c) return reply.code(404).send({ error: "not found" });
+    return c;
+  });
+  app.post("/api/connections", guard, async (req, reply) => {
+    const parsed = CreateConnectionSchema.safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
+    const c = connections.create(parsed.data);
+    return reply.code(201).send(c);
+  });
+  app.patch("/api/connections/:id", guard, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const parsed = PatchConnectionSchema.safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
+    const c = connections.patch(id, parsed.data);
+    if (!c) return reply.code(404).send({ error: "not found" });
+    return c;
+  });
+  app.delete("/api/connections/:id", guard, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    if (!connections.delete(id)) return reply.code(404).send({ error: "not found" });
+    return reply.code(204).send();
+  });
+  app.post("/api/connections/:id/test", guard, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const c = connections.get(id);
+    if (!c) return reply.code(404).send({ error: "not found" });
+    const connector = connectorFactory(c);
+    const res = await connector.test();
+    return res;
+  });
+  app.get("/api/connections/:id/meta", guard, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const c = connections.get(id);
+    if (!c) return reply.code(404).send({ error: "not found" });
+    const connector = connectorFactory(c);
+    const meta = await connector.getLibraryMeta();
+    connections.touchSync(id);
+    return meta;
+  });
+
+  // stations
+  app.get("/api/stations", guard, async () => stations.list());
+  app.get("/api/stations/:id", guard, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const s = stations.get(id);
+    if (!s) return reply.code(404).send({ error: "not found" });
+    return s;
+  });
+  app.post("/api/stations", guard, async (req, reply) => {
+    const parsed = CreateStationSchema.safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
+    const s = stations.create({ ...parsed.data, artwork: parsed.data.artwork ?? null });
+    return reply.code(201).send(s);
+  });
+  app.patch("/api/stations/:id", guard, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const parsed = PatchStationSchema.safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
+    const s = stations.patch(id, parsed.data);
+    if (!s) return reply.code(404).send({ error: "not found" });
+    scheduler.invalidatePool(id);
+    return s;
+  });
+  app.delete("/api/stations/:id", guard, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    scheduler.invalidatePool(id);
+    if (!stations.delete(id)) return reply.code(404).send({ error: "not found" });
+    return reply.code(204).send();
+  });
+
+  app.post("/api/stations/:id/resolve", guard, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const s = stations.get(id);
+    if (!s) return reply.code(404).send({ error: "not found" });
+    const pool = await scheduler.getPool(s, true);
+    const info = scheduler.poolInfo(s, pool);
+    return { ...info, sample: pool.slice(0, 5) };
+  });
+
+  app.get("/api/stations/:id/personal", guard, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const s = stations.get(id);
+    if (!s) return reply.code(404).send({ error: "not found" });
+    const q = z.object({ n: z.coerce.number().int().min(1).max(50).default(10) }).safeParse(req.query);
+    const n = q.success ? q.data.n : 10;
+    const listener = ((req as any).auth?.user as string | undefined) ?? "anon";
+    const tracks = await scheduler.next(s, listener, n);
+    return { station: s.id, listener, tracks };
+  });
+
+  // graceful shutdown
+  app.addHook("onClose", async () => {
+    db.close();
+  });
+
+  return app;
+}

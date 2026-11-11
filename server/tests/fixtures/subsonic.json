@@ -1,0 +1,31 @@
+{
+  "ping": { "subsonic-response": { "status": "ok", "version": "1.16.1", "type": "Navidrome", "serverVersion": "0.53.0" } },
+  "getGenres": { "subsonic-response": { "status": "ok", "version": "1.16.1", "genres": { "genre": [
+    { "value": "Rock", "albumCount": 2, "songCount": 4 },
+    { "value": "Jazz", "albumCount": 1, "songCount": 2 }
+  ] } } },
+  "getSongsByGenre_Rock": { "subsonic-response": { "status": "ok", "version": "1.16.1", "songsByGenre": { "song": [
+    { "id": "t1", "title": "Song One", "artist": "Band A", "album": "Album X", "genre": "Rock", "year": 1975, "duration": 240, "coverArt": "ca1", "playCount": 3 },
+    { "id": "t2", "title": "Song Two", "artist": "Band B", "album": "Album Y", "genre": "Rock", "year": 1978, "duration": 200, "coverArt": "ca2", "playCount": 1 },
+    { "id": "t3", "title": "Song Three", "artist": "Band A", "album": "Album X", "genre": "Rock", "year": 1975, "duration": 180, "coverArt": "ca1", "playCount": 0 }
+  ] } } },
+  "getSongsByGenre_Jazz": { "subsonic-response": { "status": "ok", "version": "1.16.1", "songsByGenre": { "song": [
+    { "id": "t4", "title": "Jazz One", "artist": "Quartet", "album": "Blue", "genre": "Jazz", "year": 1959, "duration": 300, "coverArt": "ca3", "playCount": 5 }
+  ] } } },
+  "getAlbumList2": { "subsonic-response": { "status": "ok", "version": "1.16.1", "albumList2": { "album": [
+    { "id": "a1", "name": "Album X", "artist": "Band A", "year": 1975 },
+    { "id": "a2", "name": "Album Y", "artist": "Band B", "year": 1978 }
+  ] } } },
+  "getPlaylist": { "subsonic-response": { "status": "ok", "version": "1.16.1", "playlist": { "id": "pl1", "name": "My Mix", "songCount": 1, "entry": [
+    { "id": "t2", "title": "Song Two", "artist": "Band B", "album": "Album Y", "genre": "Rock", "year": 1978, "duration": 200, "coverArt": "ca2", "playCount": 1 }
+  ] } } },
+  "getPlaylists": { "subsonic-response": { "status": "ok", "version": "1.16.1", "playlists": { "playlist": [
+    { "id": "pl1", "name": "My Mix", "songCount": 1 }
+  ] } } },
+  "search3": { "subsonic-response": { "status": "ok", "version": "1.16.1", "searchResult3": { "song": [
+    { "id": "t1", "title": "Song One", "artist": "Band A", "album": "Album X", "genre": "Rock", "year": 1975, "duration": 240 }
+  ] } } },
+  "getRandomSongs": { "subsonic-response": { "status": "ok", "version": "1.16.1", "randomSongs": { "song": [
+    { "id": "t1", "title": "Song One", "artist": "Band A", "album": "Album X", "genre": "Rock", "year": 1975, "duration": 240 }
+  ] } } }
+}
