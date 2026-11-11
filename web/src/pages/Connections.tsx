@@ -72,11 +72,11 @@ export default function Connections() {
     setMeta((prev) => ({ ...prev, [id]: m }));
   }
   async function remove(id: string) {
-    if (!confirm("Delete connection?")) return;
     try {
       await api(`/api/connections/${id}`, { method: "DELETE" });
+      setConns((prev) => prev.filter((c) => c.id !== id));
       await load();
-    } catch (e: any) { setErr(e.message); }
+    } catch (e: any) { setErr(e.message || "Delete failed"); }
   }
 
   return (
@@ -123,7 +123,7 @@ export default function Connections() {
             <div className="row">
               <button onClick={() => test(c.id)}>Test</button>
               <button onClick={() => loadMeta(c.id)}>Load library</button>
-              <button onClick={() => remove(c.id)} className="danger">Delete</button>
+              <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); remove(c.id); }} className="danger">Delete</button>
             </div>
             {meta[c.id] && (
               <div className="meta">
