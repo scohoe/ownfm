@@ -120,4 +120,25 @@ describe("OwnFM API (M1)", () => {
 
     rmSync(playlistDir, { recursive: true, force: true });
   });
+
+  it("rest internet radio stations + m3u export", async () => {
+    const c = await app.inject({
+      method: "POST", url: "/api/connections",
+      payload: { type: "subsonic", name: "nd", baseUrl: "http://localhost:4533", auth: { username: "u", password: "p" } },
+    });
+    const create = await app.inject({
+      method: "POST", url: "/api/stations",
+      payload: { name: "RFM", mode: "broadcast", rules: { include: [{ type: "all", value: "*", weight: 1 }], exclude: [], artistSeparation: 1, noRepeatHours: 1, crossfadeSec: 2 } },
+    });
+    const sid = create.json().id;
+    const rest = await app.inject({ method: "GET", url: "/rest/getInternetRadioStations" });
+    expect(rest.statusCode).toBe(200);
+    const stations = rest.json()["subsonic-response"].internetRadioStations.internetRadioStation;
+    expect(stations.length).toBe(1);
+    expect(stations[0].streamUrl).toContain(".mp3");
+    const m3u = await app.inject({ method: "GET", url: `/api/stations/${sid}/m3u` });
+    expect(m3u.statusCode).toBe(200);
+    expect(m3u.body).toContain(".mp3");
+    rmSync(playlistDir, { recursive: true, force: true });
+  });
 });

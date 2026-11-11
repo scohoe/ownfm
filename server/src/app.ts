@@ -10,6 +10,7 @@ import { authPreHandler, issueToken, openMode } from "./auth.js";
 import { CreateConnectionSchema, PatchConnectionSchema } from "./stations/schema.js";
 import { CreateStationSchema, PatchStationSchema } from "./stations/schema.js";
 import { BroadcastService, isBroadcast, slugify } from "./broadcast/service.js";
+import { registerRest } from "./rest/routes.js";
 import fastifyStatic from "@fastify/static";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
@@ -225,7 +226,22 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     return { id: data.id, claimed: !!data.authToken, authToken: data.authToken ?? null };
   });
 
-  // graceful shutdown
+  registerRest(app, { stations, broadcast, scheduler, connections });
+
+  app.get("/api/stations/:id/m3u", guard, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const s = stations.get(id);
+    if (!s) return reply.code(404).send({ error: "not found" });
+    reply.header("Content-Type", "audio/x-mpegurl");
+    if (isBroadcast(s)) {
+      const url = broadcast.mountUrl(slugify(s.name, s.id));
+      return `#EXTM3U\n#EXTINF:-1,${s.name}\n${url}\n`;
+    }
+    const pool = await scheduler.getPool(s);
+    const lines = ["#EXTM3U"];
+    for (const t of pool.slice(0, 200)) lines.push(`#EXTINF:${t.durationSec},${t.artist} - ${t.title}\n${t.playUrl}`);
+    return lines.join("\n") + "\n";
+  });
   app.addHook("onClose", async () => {
     db.close();
   });
