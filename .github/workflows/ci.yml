@@ -57,6 +57,9 @@ jobs:
           npm ci
           npm run typecheck
           npm run build
+
+  android:
+    name: android (lint)
     runs-on: ubuntu-latest
     # Self-skips until M6 lands a Gradle project
     steps:
