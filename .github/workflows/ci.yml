@@ -61,15 +61,16 @@ jobs:
   android:
     name: android (lint)
     runs-on: ubuntu-latest
-    # Self-skips until M6 lands a Gradle project
     steps:
       - uses: actions/checkout@v4
-      - name: Lint (wires up in M6)
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - name: Lint
         working-directory: android
         run: |
-          if ! ls build.gradle* >/dev/null 2>&1; then
-            echo "No android project yet — arrives in M6. Skipping."
-            exit 0
-          fi
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
           chmod +x gradlew
           ./gradlew lint
