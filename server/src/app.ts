@@ -10,6 +10,9 @@ import { authPreHandler, issueToken, openMode } from "./auth.js";
 import { CreateConnectionSchema, PatchConnectionSchema } from "./stations/schema.js";
 import { CreateStationSchema, PatchStationSchema } from "./stations/schema.js";
 import { BroadcastService, isBroadcast, slugify } from "./broadcast/service.js";
+import fastifyStatic from "@fastify/static";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import { z } from "zod";
 
 export interface AppOptions {
@@ -176,6 +179,19 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     const info = await broadcast.regenerate(s);
     return info;
   });
+
+  // Optional: serve the built web player if present (production / docker)
+  const webDist = process.env.WEB_DIST_DIR ?? resolve(process.cwd(), "..", "web", "dist");
+  if (existsSync(webDist)) {
+    app.register(fastifyStatic, { root: webDist, prefix: "/" });
+    app.setNotFoundHandler((req, reply) => {
+      if (req.url.startsWith("/api") || req.url.startsWith("/rest") || req.url === "/healthz") {
+        reply.code(404).send({ error: "not found" });
+      } else {
+        reply.sendFile("index.html");
+      }
+    });
+  }
 
   // graceful shutdown
   app.addHook("onClose", async () => {

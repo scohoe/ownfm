@@ -41,8 +41,22 @@ jobs:
           npm run typecheck --if-present
           npm test --if-present
 
-  android:
-    name: android (lint)
+  web:
+    name: web (typecheck + build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build
+        working-directory: web
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
     runs-on: ubuntu-latest
     # Self-skips until M6 lands a Gradle project
     steps:

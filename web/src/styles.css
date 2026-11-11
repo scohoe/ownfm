@@ -1,0 +1,36 @@
+:root { --bg:#0f1115; --panel:#1a1d24; --text:#e8eaed; --muted:#9aa0a6; --accent:#4f8cff; --danger:#ff5c5c; --warn:#ffb347; }
+* { box-sizing: border-box; }
+body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text); }
+.app { display:flex; min-height:100vh; }
+.nav { width:220px; background:var(--panel); padding:16px; display:flex; flex-direction:column; gap:8px; }
+.nav .brand { font-size:20px; font-weight:700; margin-bottom:8px; color:var(--accent); }
+.nav a { color:var(--text); text-decoration:none; padding:8px 10px; border-radius:6px; }
+.nav a.active { background:var(--accent); color:#fff; }
+.nav .linkbtn { background:none; border:none; color:var(--muted); text-align:left; padding:8px 10px; cursor:pointer; }
+.main { flex:1; padding:24px; max-width:1100px; }
+.loading { padding:40px; text-align:center; color:var(--muted); }
+.center { display:flex; justify-content:center; padding:40px; }
+.card { background:var(--panel); border-radius:10px; padding:16px; margin:12px 0; }
+.grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(260px,1fr)); gap:12px; }
+.station h3 { margin:0 0 4px; }
+.muted { color:var(--muted); font-size:13px; }
+.row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:8px 0; }
+.badge { background:#2a2f3a; padding:2px 8px; border-radius:999px; font-size:12px; }
+.btn, button { background:var(--accent); color:#fff; border:none; padding:8px 14px; border-radius:6px; cursor:pointer; text-decoration:none; display:inline-block; }
+.btn.secondary, button.secondary { background:#2a2f3a; }
+button.danger { background:var(--danger); }
+button:disabled { opacity:.5; cursor:not-allowed; }
+.error { background:#3a1a1a; color:#ffb3b3; padding:10px; border-radius:6px; margin:8px 0; }
+.warn { background:#3a2a10; color:var(--warn); padding:8px; border-radius:6px; margin:8px 0; }
+input, select { background:#0f1115; color:var(--text); border:1px solid #2a2f3a; padding:8px; border-radius:6px; width:100%; }
+label { display:flex; flex-direction:column; gap:4px; margin:8px 0; font-size:13px; color:var(--muted); }
+.rule { display:flex; gap:8px; align-items:center; margin:6px 0; }
+.rule select, .rule input { width:auto; flex:1; }
+.nowplaying .title { font-size:20px; font-weight:600; }
+.nowplaying .artist { color:var(--muted); }
+.queue { list-style:none; padding:0; margin:8px 0; }
+.queue li { padding:4px 0; border-bottom:1px solid #2a2f3a; font-size:13px; }
+audio { width:100%; margin:8px 0; }
+h1 { margin:0 0 8px; }
+h3, h4 { margin:12px 0 6px; }
+.form { }
