@@ -4,6 +4,10 @@ export const config = {
   port: Number(process.env.SERVER_PORT ?? process.env.PORT ?? 4550),
   dataDir: process.env.DATA_DIR ?? "./data",
   dbPath: process.env.DATABASE_PATH ?? "./data/ownfm.sqlite",
+  playlistDir: process.env.PLAYLIST_DIR ?? "./data/playlists",
+  icecastPublicUrl: (process.env.ICECAST_PUBLIC_URL ?? "http://localhost:8000").replace(/\/+$/, ""),
+  icecastSourcePassword: process.env.ICECAST_SOURCE_PASSWORD ?? "hackme",
+  playlistRefreshMinutes: Number(process.env.PLAYLIST_REFRESH_MINUTES ?? 10),
   adminUser: process.env.ADMIN_USER ?? "admin",
   adminPassword: process.env.ADMIN_PASSWORD ?? "", // empty => dev/open mode
   jwtSecret: process.env.JWT_SECRET ?? "ownfm-dev-secret-change-me",

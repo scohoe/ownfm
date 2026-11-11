@@ -2,6 +2,9 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { buildApp } from "../src/app.js";
 import type { FastifyInstance } from "fastify";
 import type { Connection, Connector, Track } from "../src/connectors/types.js";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 function makeTrack(i: number): Track {
   return {
@@ -24,8 +27,10 @@ function stubFactory() {
 
 describe("OwnFM API (M1)", () => {
   let app: FastifyInstance;
+  let playlistDir: string;
   beforeEach(async () => {
-    app = buildApp({ dbPath: ":memory:", connectorFactory: stubFactory() });
+    playlistDir = mkdtempSync(join(tmpdir(), "ownfm-"));
+    app = buildApp({ dbPath: ":memory:", connectorFactory: stubFactory(), playlistDir });
     await app.ready();
   });
 
@@ -49,7 +54,6 @@ describe("OwnFM API (M1)", () => {
   });
 
   it("station CRUD + resolve + personal", async () => {
-    // connection first
     const c = await app.inject({
       method: "POST", url: "/api/connections",
       payload: { type: "subsonic", name: "nd", baseUrl: "http://localhost:4533", auth: { username: "u", password: "p" } },
@@ -66,18 +70,16 @@ describe("OwnFM API (M1)", () => {
     expect(create.statusCode).toBe(201);
     const sid = create.json().id;
 
-    const resolve = await app.inject({ method: "POST", url: `/api/stations/${sid}/resolve` });
+    const resolve = await app.inject({ method: "POST", url: `/api/stations/${sid}/resolve`, payload: {} });
     expect(resolve.json().poolSize).toBe(12);
 
     const personal = await app.inject({ method: "GET", url: `/api/stations/${sid}/personal?n=5` });
     expect(personal.statusCode).toBe(200);
     expect(personal.json().tracks.length).toBe(5);
 
-    // patch
     const patch = await app.inject({ method: "PATCH", url: `/api/stations/${sid}`, payload: { name: "Rock Radio 2" } });
     expect(patch.json().name).toBe("Rock Radio 2");
 
-    // delete
     const del = await app.inject({ method: "DELETE", url: `/api/stations/${sid}` });
     expect(del.statusCode).toBe(204);
   });
@@ -88,5 +90,34 @@ describe("OwnFM API (M1)", () => {
       payload: { name: "Bad", rules: { include: [], exclude: [], artistSeparation: 0, noRepeatHours: 0, crossfadeSec: 0 } },
     });
     expect(r.statusCode).toBe(400);
+  });
+
+  it("broadcast station: stream url + refresh writes playlist", async () => {
+    const c = await app.inject({
+      method: "POST", url: "/api/connections",
+      payload: { type: "subsonic", name: "nd", baseUrl: "http://localhost:4533", auth: { username: "u", password: "p" } },
+    });
+    expect(c.statusCode).toBe(201);
+
+    const create = await app.inject({
+      method: "POST", url: "/api/stations",
+      payload: {
+        name: "Rock FM",
+        mode: "broadcast",
+        rules: { include: [{ type: "genre", value: "Rock", weight: 1 }], exclude: [], artistSeparation: 2, noRepeatHours: 1, crossfadeSec: 2 },
+      },
+    });
+    expect(create.statusCode).toBe(201);
+    const sid = create.json().id;
+
+    const stream = await app.inject({ method: "GET", url: `/api/stations/${sid}/stream` });
+    expect(stream.statusCode).toBe(200);
+    expect(stream.json().url).toContain(".mp3");
+
+    const refresh = await app.inject({ method: "POST", url: `/api/stations/${sid}/broadcast/refresh`, payload: {} });
+    expect(refresh.statusCode).toBe(200);
+    expect(refresh.json().trackCount).toBe(TRACKS.length);
+
+    rmSync(playlistDir, { recursive: true, force: true });
   });
 });

@@ -5,16 +5,18 @@ import { ConnectionService } from "./connections/service.js";
 import { StationService } from "./stations/service.js";
 import { Scheduler } from "./stations/scheduler.js";
 import { createConnector } from "./connectors/index.js";
+import type { Connection } from "./connectors/types.js";
 import { authPreHandler, issueToken, openMode } from "./auth.js";
 import { CreateConnectionSchema, PatchConnectionSchema } from "./stations/schema.js";
 import { CreateStationSchema, PatchStationSchema } from "./stations/schema.js";
-import type { Connection } from "./connectors/types.js";
+import { BroadcastService, isBroadcast, slugify } from "./broadcast/service.js";
 import { z } from "zod";
 
 export interface AppOptions {
   db?: Db;
   dbPath?: string;
   connectorFactory?: (c: Connection) => ReturnType<typeof createConnector>;
+  playlistDir?: string;
 }
 
 export function buildApp(opts: AppOptions = {}): FastifyInstance {
@@ -23,8 +25,10 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
   const stations = new StationService(db);
   const connectorFactory = opts.connectorFactory ?? createConnector;
   const scheduler = new Scheduler(db, connections, connectorFactory);
+  const broadcast = new BroadcastService(stations, scheduler, opts.playlistDir);
 
   const app = Fastify({ logger: false });
+  (app as any).broadcast = broadcast;
   app.register(cors, { origin: true });
 
   // health
@@ -105,21 +109,33 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     const parsed = CreateStationSchema.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
     const s = stations.create({ ...parsed.data, artwork: parsed.data.artwork ?? null });
+    if (isBroadcast(s)) {
+      broadcast.regenerate(s).catch((e) => console.warn("[broadcast] regenerate failed:", e));
+    }
     return reply.code(201).send(s);
   });
   app.patch("/api/stations/:id", guard, async (req, reply) => {
     const { id } = req.params as { id: string };
     const parsed = PatchStationSchema.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
-    const s = stations.patch(id, parsed.data);
-    if (!s) return reply.code(404).send({ error: "not found" });
     scheduler.invalidatePool(id);
-    return s;
+    const updated = stations.patch(id, parsed.data);
+    if (!updated) return reply.code(404).send({ error: "not found" });
+    if (isBroadcast(updated)) {
+      broadcast.regenerate(updated).catch((e) => console.warn("[broadcast] regenerate failed:", e));
+    } else {
+      broadcast.regenerateAll().catch(() => {});
+    }
+    return updated;
   });
   app.delete("/api/stations/:id", guard, async (req, reply) => {
     const { id } = req.params as { id: string };
+    const existing = stations.get(id);
     scheduler.invalidatePool(id);
     if (!stations.delete(id)) return reply.code(404).send({ error: "not found" });
+    if (existing && isBroadcast(existing)) {
+      broadcast.regenerateAll().catch(() => {});
+    }
     return reply.code(204).send();
   });
 
@@ -141,6 +157,24 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     const listener = ((req as any).auth?.user as string | undefined) ?? "anon";
     const tracks = await scheduler.next(s, listener, n);
     return { station: s.id, listener, tracks };
+  });
+
+  app.get("/api/stations/:id/stream", guard, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const s = stations.get(id);
+    if (!s) return reply.code(404).send({ error: "not found" });
+    if (!isBroadcast(s)) return reply.code(400).send({ error: "station is not a broadcast station" });
+    const slug = slugify(s.name, s.id);
+    return { url: broadcast.mountUrl(slug), mount: `/${slug}.mp3`, slug };
+  });
+
+  app.post("/api/stations/:id/broadcast/refresh", guard, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const s = stations.get(id);
+    if (!s) return reply.code(404).send({ error: "not found" });
+    if (!isBroadcast(s)) return reply.code(400).send({ error: "station is not a broadcast station" });
+    const info = await broadcast.regenerate(s);
+    return info;
   });
 
   // graceful shutdown

@@ -1,6 +1,3 @@
-# OwnFM — top-level compose.
-# M1: server service. M2 adds liquidsoap + icecast sidecars.
-
 services:
   server:
     build:
@@ -13,13 +10,44 @@ services:
       SERVER_PORT: "4550"
       DATABASE_PATH: /data/ownfm.sqlite
       DATA_DIR: /data
-      # Leave ADMIN_PASSWORD empty for open/dev mode; set it (with ADMIN_USER) to lock down.
+      PLAYLIST_DIR: /playlists
+      ICECAST_PUBLIC_URL: "${ICECAST_PUBLIC_URL:-http://localhost:8000}"
+      ICECAST_SOURCE_PASSWORD: "${ICECAST_SOURCE_PASSWORD:-hackme}"
+      PLAYLIST_REFRESH_MINUTES: "${PLAYLIST_REFRESH_MINUTES:-10}"
       ADMIN_USER: ${ADMIN_USER:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       JWT_SECRET: ${JWT_SECRET:-ownfm-dev-secret-change-me}
     volumes:
       - ownfm_data:/data
+      - ownfm_playlists:/playlists
+    depends_on:
+      - icecast
+    restart: unless-stopped
+
+  icecast:
+    image: moul/icecast:latest
+    ports:
+      - "${ICECAST_PORT:-8000}:8000"
+    volumes:
+      - ./engine/icecast.xml:/etc/icecast2/icecast.xml:ro
+      - ownfm_icecast_logs:/var/log/icecast2
+    environment:
+      ICECAST_SOURCE_PASSWORD: "${ICECAST_SOURCE_PASSWORD:-hackme}"
+      ICECAST_ADMIN_PASSWORD: "${ICECAST_ADMIN_PASSWORD:-admin}"
+      ICECAST_HOSTNAME: "${ICECAST_HOSTNAME:-localhost}"
+    restart: unless-stopped
+
+  liquidsoap:
+    image: savonet/liquidsoap:rolling-release-v2.5.x
+    depends_on:
+      - icecast
+    volumes:
+      - ownfm_playlists:/playlists:ro
+      - ./engine/radio.liq:/radio.liq:ro
+    command: ["liquidsoap", "/radio.liq"]
     restart: unless-stopped
 
 volumes:
   ownfm_data:
+  ownfm_playlists:
+  ownfm_icecast_logs:
