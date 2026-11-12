@@ -92,7 +92,10 @@ export default function StationDetail() {
       {isBroadcast && streamUrl && (
         <div className="card">
           <h3>Live broadcast (radio)</h3>
-          <div className="muted">Tune in — same stream for everyone: {streamUrl}</div>
+          <div className="muted">
+            Tune in — same stream for everyone:{" "}
+            <a href={streamUrl} target="_blank" rel="noopener noreferrer">{streamUrl}</a>
+          </div>
           <audio ref={broadcastRef} controls />
           {playErr && <div className="warn" style={{ marginTop: 8 }}>Playback: {playErr} — click Play to start.</div>}
           <div className="row" style={{ marginTop: 8 }}>
