@@ -13,6 +13,7 @@ import { BroadcastService, isBroadcast, slugify } from "./broadcast/service.js";
 import { registerRest } from "./rest/routes.js";
 import fastifyStatic from "@fastify/static";
 import { existsSync } from "node:fs";
+import { config } from "./config.js";
 import { resolve } from "node:path";
 import { z } from "zod";
 
@@ -169,7 +170,61 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     if (!s) return reply.code(404).send({ error: "not found" });
     if (!isBroadcast(s)) return reply.code(400).send({ error: "station is not a broadcast station" });
     const slug = slugify(s.name, s.id);
-    return { url: broadcast.mountUrl(slug), mount: `/${slug}.mp3`, slug };
+    return { url: broadcast.mountUrl(slug), liveUrl: `/api/stations/${id}/stream/live`, mount: `/${slug}.mp3`, slug };
+  });
+
+  // Browser-friendly proxy of the Icecast mount: buffers until an MP3 frame boundary
+  // so web <audio> can play the (otherwise mid-frame) live stream.
+  app.get("/api/stations/:id/stream/live", guard, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const s = stations.get(id);
+    if (!s) return reply.code(404).send({ error: "not found" });
+    if (!isBroadcast(s)) return reply.code(400).send({ error: "station is not a broadcast station" });
+    const slug = slugify(s.name, s.id);
+    const upstream = `${config.icecastInternalUrl}/${slug}.mp3`;
+    let res: Response;
+    try {
+      res = await fetch(upstream);
+    } catch (e) {
+      return reply.code(502).send({ error: (e as Error).message });
+    }
+    if (!res.ok || !res.body) return reply.code(502).send({ error: `upstream ${res.status}` });
+    reply.raw.writeHead(200, {
+      "Content-Type": "audio/mpeg",
+      "Cache-Control": "no-cache, no-store",
+      "Connection": "keep-alive",
+    });
+    const reader = res.body.getReader();
+    let buf = Buffer.alloc(0);
+    let aligned = false;
+    const cleanup = () => { try { reader.cancel(); } catch {} };
+    req.raw.on("close", cleanup);
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunk = Buffer.from(value);
+        if (!aligned) {
+          buf = Buffer.concat([buf, chunk]);
+          let idx = -1;
+          for (let i = 0; i < buf.length - 1; i++) {
+            if (buf[i] === 0xff && (buf[i + 1] & 0xe0) === 0xe0) { idx = i; break; }
+          }
+          if (idx >= 0) {
+            aligned = true;
+            reply.raw.write(buf.subarray(idx));
+            buf = Buffer.alloc(0);
+          }
+        } else {
+          reply.raw.write(chunk);
+        }
+      }
+    } catch {
+      // client gone
+    } finally {
+      cleanup();
+      try { reply.raw.end(); } catch {}
+    }
   });
 
   app.post("/api/stations/:id/broadcast/refresh", guard, async (req, reply) => {

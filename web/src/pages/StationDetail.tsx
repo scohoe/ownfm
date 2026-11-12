@@ -29,8 +29,8 @@ export default function StationDetail() {
         const r = await api<any>(`/api/stations/${id}/resolve`, { method: "POST", body: "{}" });
         setInfo(r);
         if (s.mode === "broadcast" || s.mode === "both") {
-          const st = await api<{ url: string }>(`/api/stations/${id}/stream`);
-          setStreamUrl(st.url);
+          const st = await api<{ url: string; liveUrl?: string }>(`/api/stations/${id}/stream`);
+          setStreamUrl(st.liveUrl || st.url);
         }
         if (s.mode === "personal" || s.mode === "both") {
           const p = await api<{ tracks: Track[] }>(`/api/stations/${id}/personal?n=10`);

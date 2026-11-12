@@ -6,6 +6,7 @@ export const config = {
   dbPath: process.env.DATABASE_PATH ?? "./data/ownfm.sqlite",
   playlistDir: process.env.PLAYLIST_DIR ?? "./data/playlists",
   icecastPublicUrl: (process.env.ICECAST_PUBLIC_URL ?? "http://localhost:8000").replace(/\/+$/, ""),
+  icecastInternalUrl: (process.env.ICECAST_INTERNAL_URL ?? process.env.ICECAST_PUBLIC_URL ?? "http://localhost:8000").replace(/\/+$/, ""),
   icecastSourcePassword: process.env.ICECAST_SOURCE_PASSWORD ?? "hackme",
   playlistRefreshMinutes: Number(process.env.PLAYLIST_REFRESH_MINUTES ?? 10),
   adminUser: process.env.ADMIN_USER ?? "admin",
