@@ -14,6 +14,10 @@ export default function StationDetail() {
   const [streamUrl, setStreamUrl] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const audioRef = useRef<HTMLAudioElement>(null);
+  const broadcastRef = useRef<HTMLAudioElement>(null);
+
+  const isBroadcast = station?.mode === "broadcast" || station?.mode === "both";
+  const isPersonal = station?.mode === "personal" || station?.mode === "both";
 
   useEffect(() => {
     if (!id) return;
@@ -27,7 +31,7 @@ export default function StationDetail() {
           const st = await api<{ url: string }>(`/api/stations/${id}/stream`);
           setStreamUrl(st.url);
         }
-        if (s.mode !== "broadcast") {
+        if (s.mode === "personal" || s.mode === "both") {
           const p = await api<{ tracks: Track[] }>(`/api/stations/${id}/personal?n=10`);
           setTracks(p.tracks);
         }
@@ -35,12 +39,21 @@ export default function StationDetail() {
     })();
   }, [id]);
 
+  // Auto-play the live broadcast stream (radio feel) when available.
   useEffect(() => {
-    if (audioRef.current && tracks.length && idx < tracks.length) {
+    if (streamUrl && broadcastRef.current) {
+      broadcastRef.current.src = streamUrl;
+      broadcastRef.current.play().catch(() => {});
+    }
+  }, [streamUrl]);
+
+  // Personal mode: only load src when user advances; do not auto-play on mount.
+  useEffect(() => {
+    if (audioRef.current && tracks.length && idx < tracks.length && !isBroadcast) {
       audioRef.current.src = tracks[idx].playUrl;
       audioRef.current.play().catch(() => {});
     }
-  }, [idx, tracks]);
+  }, [idx, tracks, isBroadcast]);
 
   function next() {
     if (idx + 1 < tracks.length) setIdx(idx + 1);
@@ -55,8 +68,6 @@ export default function StationDetail() {
 
   if (err) return <div className="error">{err}</div>;
   if (!station) return <div className="loading">Loading…</div>;
-
-  const personal = station.mode !== "broadcast";
 
   return (
     <div>
@@ -74,25 +85,27 @@ export default function StationDetail() {
         </div>
       )}
 
-      {streamUrl && (
+      {isBroadcast && streamUrl && (
         <div className="card">
-          <h3>Broadcast stream</h3>
-          <div className="muted">{streamUrl}</div>
-          <audio src={streamUrl} controls preload="none" />
-          <button onClick={() => api(`/api/stations/${station.id}/broadcast/refresh`, { method: "POST", body: "{}" }).then(() => alert("refreshed"))}>
-            Refresh playlist
-          </button>
+          <h3>Live broadcast (radio)</h3>
+          <div className="muted">Tune in — same stream for everyone: {streamUrl}</div>
+          <audio ref={broadcastRef} src={streamUrl} controls autoPlay preload="none" />
+          <div className="row" style={{ marginTop: 8 }}>
+            <button onClick={() => api(`/api/stations/${station.id}/broadcast/refresh`, { method: "POST", body: "{}" }).then(() => alert("playlist refreshed"))}>
+              Refresh playlist
+            </button>
+          </div>
         </div>
       )}
 
-      {personal && tracks.length > 0 && (
+      {isPersonal && tracks.length > 0 && (
         <div className="card">
-          <h3>Now playing (personal)</h3>
+          <h3>Personal (endless, non-repeating)</h3>
           <div className="nowplaying">
             <div className="title">{tracks[idx]?.title}</div>
             <div className="artist">{tracks[idx]?.artist} — {tracks[idx]?.album}</div>
           </div>
-          <audio ref={audioRef} controls onEnded={next} />
+          <audio ref={audioRef} controls onEnded={next} preload="none" />
           <div className="row">
             <button onClick={next}>Next</button>
             <span className="muted">track {idx + 1} of {tracks.length}</span>
