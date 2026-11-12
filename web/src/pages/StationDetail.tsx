@@ -53,9 +53,9 @@ export default function StationDetail() {
 
   // Personal mode: only load src when user advances; do not auto-play on mount.
   useEffect(() => {
-    if (audioRef.current && tracks.length && idx < tracks.length && !isBroadcast) {
+    if (audioRef.current && tracks.length && idx < tracks.length) {
       audioRef.current.src = tracks[idx].playUrl;
-      audioRef.current.play().catch(() => {});
+      if (!isBroadcast) audioRef.current.play().catch(() => {});
     }
   }, [idx, tracks, isBroadcast]);
 
@@ -114,7 +114,7 @@ export default function StationDetail() {
             <div className="title">{tracks[idx]?.title}</div>
             <div className="artist">{tracks[idx]?.artist} — {tracks[idx]?.album}</div>
           </div>
-          <audio ref={audioRef} controls onEnded={next} preload="none" />
+          <audio ref={audioRef} controls onEnded={next} preload="none" onError={() => setPlayErr("personal track failed to load")} />
           <div className="row">
             <button onClick={next}>Next</button>
             <span className="muted">track {idx + 1} of {tracks.length}</span>
