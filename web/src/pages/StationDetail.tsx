@@ -13,6 +13,7 @@ export default function StationDetail() {
   const [idx, setIdx] = useState(0);
   const [streamUrl, setStreamUrl] = useState<string | null>(null);
   const [err, setErr] = useState("");
+  const [playErr, setPlayErr] = useState("");
   const audioRef = useRef<HTMLAudioElement>(null);
   const broadcastRef = useRef<HTMLAudioElement>(null);
 
@@ -42,8 +43,10 @@ export default function StationDetail() {
   // Auto-play the live broadcast stream (radio feel) when available.
   useEffect(() => {
     if (streamUrl && broadcastRef.current) {
+      setPlayErr("");
       broadcastRef.current.src = streamUrl;
-      broadcastRef.current.play().catch(() => {});
+      const p = broadcastRef.current.play();
+      if (p) p.catch((e: any) => setPlayErr(e?.message || "autoplay blocked"));
     }
   }, [streamUrl]);
 
@@ -90,7 +93,9 @@ export default function StationDetail() {
           <h3>Live broadcast (radio)</h3>
           <div className="muted">Tune in — same stream for everyone: {streamUrl}</div>
           <audio ref={broadcastRef} src={streamUrl} controls autoPlay preload="none" />
+          {playErr && <div className="warn" style={{ marginTop: 8 }}>Playback: {playErr} — click Play to start.</div>}
           <div className="row" style={{ marginTop: 8 }}>
+            <button onClick={() => { setPlayErr(""); broadcastRef.current?.play().catch((e: any) => setPlayErr(e?.message || "play failed")); }}>Play</button>
             <button onClick={() => api(`/api/stations/${station.id}/broadcast/refresh`, { method: "POST", body: "{}" }).then(() => alert("playlist refreshed"))}>
               Refresh playlist
             </button>
