@@ -45,6 +45,7 @@ export default function StationDetail() {
     if (streamUrl && broadcastRef.current) {
       setPlayErr("");
       broadcastRef.current.src = streamUrl;
+      broadcastRef.current.load();
       const p = broadcastRef.current.play();
       if (p) p.catch((e: any) => setPlayErr(e?.message || "autoplay blocked"));
     }
@@ -92,7 +93,7 @@ export default function StationDetail() {
         <div className="card">
           <h3>Live broadcast (radio)</h3>
           <div className="muted">Tune in — same stream for everyone: {streamUrl}</div>
-          <audio ref={broadcastRef} src={streamUrl} controls autoPlay preload="none" />
+          <audio ref={broadcastRef} controls />
           {playErr && <div className="warn" style={{ marginTop: 8 }}>Playback: {playErr} — click Play to start.</div>}
           <div className="row" style={{ marginTop: 8 }}>
             <button onClick={() => { setPlayErr(""); broadcastRef.current?.play().catch((e: any) => setPlayErr(e?.message || "play failed")); }}>Play</button>
