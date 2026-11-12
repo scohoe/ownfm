@@ -14,7 +14,7 @@ class SubsonicConnector(private val conn: Connection) : Connector {
     private fun hex(s: String) = s.toByteArray().joinToString("") { "%02x".format(it) }
 
     private fun params(extra: Map<String, String> = emptyMap()): String {
-        val p = mutableListOf("u=${conn.auth.username}", "p=${hex(conn.auth.password ?: "")}", "v=1.16.1", "c=ownfm", "f=json")
+        val p = mutableListOf("u=${conn.auth.username}", "p=enc:${hex(conn.auth.password ?: "")}", "v=1.16.1", "c=ownfm", "f=json")
         extra.forEach { (k, v) -> p.add("$k=$v") }
         return p.joinToString("&")
     }

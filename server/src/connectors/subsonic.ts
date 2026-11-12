@@ -32,7 +32,9 @@ export class SubsonicConnector implements Connector {
     const { username, password } = this.auth();
     const p = new URLSearchParams();
     p.set("u", username);
-    p.set("p", hex(password)); // hex-encoded password (subsonic spec)
+    // Subsonic spec: password may be sent hex-encoded with an "enc:" prefix.
+    // Sending raw hex without the prefix makes servers treat it as plaintext.
+    p.set("p", "enc:" + hex(password)); // hex-encoded password (subsonic spec)
     p.set("v", "1.16.1");
     p.set("c", "ownfm");
     p.set("f", "json");

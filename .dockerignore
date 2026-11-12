@@ -1,0 +1,10 @@
+.git
+.github
+node_modules
+server/node_modules
+web/node_modules
+android
+*.sqlite
+*.log
+docs
+engine/*.log
