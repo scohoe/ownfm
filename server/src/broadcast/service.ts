@@ -59,6 +59,12 @@ export class BroadcastService {
     } catch {
       // best effort
     }
+    // keep Liquidsoap engine config in sync
+    try {
+      this.regenerateEngineConfig();
+    } catch (e) {
+      console.warn("[broadcast] regenerateEngineConfig failed:", (e as Error).message);
+    }
     return { slug, trackCount: batch.length, path };
   }
 
@@ -71,6 +77,42 @@ export class BroadcastService {
         console.warn(`[broadcast] regenerate ${s.id} failed:`, (e as Error).message);
       }
     }
+    // keep the Liquidsoap engine config in sync so new stations get a mount
+    // without a manual rebuild-liq + restart
+    try {
+      this.regenerateEngineConfig();
+    } catch (e) {
+      console.warn("[broadcast] regenerateEngineConfig failed:", (e as Error).message);
+    }
+  }
+
+  /** Writes /playlists/radio.liq describing one Liquidsoap mount per broadcast station.
+   *  A watcher in the liquidsoap container restarts Liquidsoap when this file changes. */
+  regenerateEngineConfig(): void {
+    const broadcastStations = this.stations.list().filter(isBroadcast);
+    const safeVar = (slug: string) => {
+      let v = slug.replace(/[^A-Za-z0-9_]/g, "_");
+      if (!v || /^[0-9]/.test(v)) v = "s_" + v;
+      return v;
+    };
+    const lines: string[] = ["settings.log.level.set(3)", ""];
+    if (broadcastStations.length === 0) {
+      // keep a harmless default mount so Liquidsoap can start
+      lines.push("radio = blank()");
+      lines.push('output.icecast(%mp3(bitrate=192, samplerate=44100, stereo=true), host="icecast", port=8000, password="hackme", mount="station.mp3", name="OwnFM", radio)');
+    } else {
+      for (const s of broadcastStations) {
+        const slug = slugify(s.name, s.id);
+        const v = safeVar(slug);
+        lines.push(`# Station: ${slug}`);
+        lines.push(`music_${v} = playlist(mode="normal", reload=60, reload_mode="watch", "/playlists/${slug}.m3u")`);
+        lines.push(`radio_${v} = music_${v}`);
+        lines.push(`radio_${v} = fallback([radio_${v}, blank()])`);
+        lines.push(`output.icecast(%mp3(bitrate=192, samplerate=44100, stereo=true), host="icecast", port=8000, password="hackme", mount="${slug}.mp3", name="OwnFM ${slug}", radio_${v})`);
+        lines.push("");
+      }
+    }
+    writeFileSync(join(this.playlistDir, "radio.liq"), lines.join("\n") + "\n", "utf8");
   }
 
   startRefresher(minutes: number = config.playlistRefreshMinutes): void {

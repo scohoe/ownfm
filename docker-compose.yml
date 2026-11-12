@@ -43,8 +43,9 @@ services:
       - icecast
     volumes:
       - ownfm_playlists:/playlists:ro
-      - ./engine/radio.liq:/radio.liq:ro
-    command: ["liquidsoap", "/radio.liq"]
+      - ./engine/supervise.sh:/supervise.sh:ro
+    entrypoint: ["/bin/sh"]
+    command: ["/supervise.sh"]
     restart: unless-stopped
 
 volumes:
