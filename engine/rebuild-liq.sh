@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Regenerate engine/radio.liq for a set of broadcast stations.
-# Usage: engine/rebuild-liq.sh [stations.json]
+# Usage: engine/rebuild-liq.sh [stations.json] [output.liq]
 #   stations.json: array of { "slug": "rock-radio" }  (default: /playlists/stations.json)
 set -euo pipefail
 
@@ -12,25 +12,37 @@ if [ ! -f "$STATIONS_FILE" ]; then
   cat > "$OUT" <<'EOF'
 settings.log.level.set(3)
 music = playlist(mode="normal", reload=60, reload_mode="watch", "/playlists/station.m3u")
-radio = crossfade(start_next=3., fade_out=3., fade_in=1., music)
-radio = fallback(track_sensitive=false, [radio, blank()])
+radio = music
+radio = fallback([radio, blank()])
 output.icecast(%mp3(bitrate=192, samplerate=44100, stereo=true), host="icecast", port=8000, password="hackme", mount="station.mp3", name="OwnFM", radio)
 EOF
   exit 0
 fi
 
-{
-  echo 'settings.log.level.set(3)'
-  echo ''
-  # one source + output per station
-  jq -r '.[].slug' "$STATIONS_FILE" | while read -r slug; do
-    echo "# Station: $slug"
-    echo "music_${slug} = playlist(mode=\"normal\", reload=60, reload_mode=\"watch\", \"/playlists/${slug}.m3u\")"
-    echo "radio_${slug} = music_${slug}"
-    echo "radio_${slug} = fallback([radio_${slug}, blank()])"
-    echo "output.icecast(%mp3(bitrate=192, samplerate=44100, stereo=true), host=\"icecast\", port=8000, password=\"hackme\", mount=\"${slug}.mp3\", name=\"OwnFM ${slug}\", radio_${slug})"
-    echo ''
-  done
-} > "$OUT"
+python3 - "$STATIONS_FILE" "$OUT" <<'PYEOF'
+import json, re, sys
+stations_file, out = sys.argv[1], sys.argv[2]
+with open(stations_file) as f:
+    stations = json.load(f)
 
-echo "Wrote $OUT"
+def varname(slug):
+    v = re.sub(r'[^A-Za-z0-9_]', '_', slug)
+    if not v or v[0].isdigit():
+        v = 's_' + v
+    return v
+
+lines = ['settings.log.level.set(3)', '']
+for s in stations:
+    slug = s['slug']
+    v = varname(slug)
+    lines.append(f'# Station: {slug}')
+    lines.append(f'music_{v} = playlist(mode="normal", reload=60, reload_mode="watch", "/playlists/{slug}.m3u")')
+    lines.append(f'radio_{v} = music_{v}')
+    lines.append(f'radio_{v} = fallback([radio_{v}, blank()])')
+    lines.append(f'output.icecast(%mp3(bitrate=192, samplerate=44100, stereo=true), host="icecast", port=8000, password="hackme", mount="{slug}.mp3", name="OwnFM {slug}", radio_{v})')
+    lines.append('')
+
+with open(out, 'w') as f:
+    f.write('\n'.join(lines))
+print(f'Wrote {out} ({len(stations)} stations)')
+PYEOF

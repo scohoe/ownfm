@@ -1,34 +1,19 @@
-# OwnFM broadcast engine — default single-station config.
-# Reads /playlists/station.m3u (written by the OwnFM server) and broadcasts
-# it to Icecast mount /station.mp3. Regenerate for multiple stations with
-# engine/rebuild-liq.sh (see engine/README.md).
-
 settings.log.level.set(3)
 
-# Playlist source: reloads when the file changes on disk.
-music = playlist(
-  mode="normal",
-  reload=60,
-  reload_mode="watch",
-  "/playlists/station.m3u"
-)
+# Station: bmo-tester
+music_bmo_tester = playlist(mode="normal", reload=60, reload_mode="watch", "/playlists/bmo-tester.m3u")
+radio_bmo_tester = music_bmo_tester
+radio_bmo_tester = fallback([radio_bmo_tester, blank()])
+output.icecast(%mp3(bitrate=192, samplerate=44100, stereo=true), host="icecast", port=8000, password="hackme", mount="bmo-tester.mp3", name="OwnFM bmo-tester", radio_bmo_tester)
 
-# Smooth crossfades between tracks (disabled param name varies by version; keep simple).
-radio = music
+# Station: jazz-radio
+music_jazz_radio = playlist(mode="normal", reload=60, reload_mode="watch", "/playlists/jazz-radio.m3u")
+radio_jazz_radio = music_jazz_radio
+radio_jazz_radio = fallback([radio_jazz_radio, blank()])
+output.icecast(%mp3(bitrate=192, samplerate=44100, stereo=true), host="icecast", port=8000, password="hackme", mount="jazz-radio.mp3", name="OwnFM jazz-radio", radio_jazz_radio)
 
-# Fallback to silence if the playlist is empty / unreadable.
-radio = fallback([radio, blank()])
-
-# Broadcast to Icecast.
-output.icecast(
-  %mp3(bitrate=192, samplerate=44100, stereo=true),
-  host="icecast",
-  port=8000,
-  password="hackme",
-  mount="station.mp3",
-  name="OwnFM",
-  description="OwnFM broadcast station",
-  genre="Various",
-  url="http://localhost:8000",
-  radio
-)
+# Station: test-1
+music_test_1 = playlist(mode="normal", reload=60, reload_mode="watch", "/playlists/test-1.m3u")
+radio_test_1 = music_test_1
+radio_test_1 = fallback([radio_test_1, blank()])
+output.icecast(%mp3(bitrate=192, samplerate=44100, stereo=true), host="icecast", port=8000, password="hackme", mount="test-1.mp3", name="OwnFM test-1", radio_test_1)
