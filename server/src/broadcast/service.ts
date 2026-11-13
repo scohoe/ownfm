@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, existsSync, createWriteStream } from "node:fs";
 import { join } from "node:path";
 import type { Db } from "../db.js";
 import type { Station } from "../connectors/types.js";
@@ -28,6 +28,7 @@ export class BroadcastService {
     private scheduler: Scheduler,
     private playlistDir: string = config.playlistDir,
     private icecastPublicUrl: string = config.icecastPublicUrl,
+    private cacheTracks: boolean = true,
   ) {
     mkdirSync(playlistDir, { recursive: true });
   }
@@ -44,10 +45,46 @@ export class BroadcastService {
     if (!isBroadcast(station)) throw new Error("station is not a broadcast station");
     const slug = slugify(station.name, station.id);
     const pool = await this.scheduler.getPool(station);
-    // write a shuffled, weighted batch (cap 200) so Liquidsoap has a long runway
-    const batch = pool.slice(0, 200);
     const lines = ["#EXTM3U", `# OwnFM station: ${station.name}`];
-    for (const t of batch) lines.push(t.playUrl);
+
+    if (!this.cacheTracks) {
+      // Tests / no-cache mode: emit remote (proxied) URLs, original M1 behaviour.
+      const batch = pool.slice(0, 200);
+      for (const t of batch) lines.push(t.playUrl);
+    } else {
+      // Cache tracks locally so Liquidsoap plays files from disk instead of
+      // fetching from remote media servers (which can time out / get rate-limited).
+      const batch = pool.slice(0, 8);
+      const cacheDir = join(this.playlistDir, "cache", slug);
+      mkdirSync(cacheDir, { recursive: true });
+      for (const t of batch) {
+        const file = join(cacheDir, `${t.id}.mp3`);
+        // download if not cached
+        try {
+          if (!existsSync(file)) {
+            const res = await fetch(t.playUrl);
+            if (!res.ok || !res.body) throw new Error(`fetch ${res.status}`);
+            const ws = createWriteStream(file);
+            const reader = res.body.getReader();
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              ws.write(Buffer.from(value));
+            }
+            ws.end();
+            await new Promise<void>((resolve, reject) => { ws.on("finish", () => resolve()); ws.on("error", reject); });
+          }
+          lines.push(file);
+        } catch (e) {
+          console.warn(`[broadcast] cache failed for ${t.id}:`, (e as Error).message);
+          // fall back to proxied remote URL
+          const proxied = `${config.serverInternalUrl}/api/proxy/stream?url=${encodeURIComponent(t.playUrl)}`;
+          lines.push(proxied);
+        }
+        // small delay to avoid rate-limiting the media server
+        await new Promise((r) => setTimeout(r, 300));
+      }
+    }
     const path = this.playlistPath(slug);
     writeFileSync(path, lines.join("\n") + "\n", "utf8");
 
@@ -65,7 +102,8 @@ export class BroadcastService {
     } catch (e) {
       console.warn("[broadcast] regenerateEngineConfig failed:", (e as Error).message);
     }
-    return { slug, trackCount: batch.length, path };
+    const trackCount = lines.length - 2;
+    return { slug, trackCount, path };
   }
 
   async regenerateAll(): Promise<void> {
@@ -95,7 +133,12 @@ export class BroadcastService {
       if (!v || /^[0-9]/.test(v)) v = "s_" + v;
       return v;
     };
-    const lines: string[] = ["settings.log.level.set(3)", ""];
+    const lines: string[] = [
+      "settings.log.level.set(3)",
+      "settings.request.timeout.set(120.)",
+      "settings.http.normalize_url.set(false)",
+      "",
+    ];
     if (broadcastStations.length === 0) {
       // keep a harmless default mount so Liquidsoap can start
       lines.push("radio = blank()");
@@ -106,8 +149,7 @@ export class BroadcastService {
         const v = safeVar(slug);
         lines.push(`# Station: ${slug}`);
         lines.push(`music_${v} = playlist(mode="normal", reload=60, reload_mode="watch", "/playlists/${slug}.m3u")`);
-        lines.push(`radio_${v} = music_${v}`);
-        lines.push(`radio_${v} = fallback([radio_${v}, blank()])`);
+            lines.push(`radio_${v} = mksafe(music_${v})`);
         lines.push(`output.icecast(%mp3(bitrate=192, samplerate=44100, stereo=true), host="icecast", port=8000, password="hackme", mount="${slug}.mp3", name="OwnFM ${slug}", radio_${v})`);
         lines.push("");
       }

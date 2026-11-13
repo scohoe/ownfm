@@ -30,7 +30,7 @@ describe("OwnFM API (M1)", () => {
   let playlistDir: string;
   beforeEach(async () => {
     playlistDir = mkdtempSync(join(tmpdir(), "ownfm-"));
-    app = buildApp({ dbPath: ":memory:", connectorFactory: stubFactory(), playlistDir });
+    app = buildApp({ dbPath: ":memory:", connectorFactory: stubFactory(), playlistDir, cacheTracks: false });
     await app.ready();
   });
 

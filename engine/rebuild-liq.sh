@@ -11,9 +11,10 @@ if [ ! -f "$STATIONS_FILE" ]; then
   echo "No stations file at $STATIONS_FILE; writing single-station default." >&2
   cat > "$OUT" <<'EOF'
 settings.log.level.set(3)
+settings.request.timeout.set(120.)
+settings.http.normalize_url.set(false)
 music = playlist(mode="normal", reload=60, reload_mode="watch", "/playlists/station.m3u")
-radio = music
-radio = fallback([radio, blank()])
+radio = mksafe(music)
 output.icecast(%mp3(bitrate=192, samplerate=44100, stereo=true), host="icecast", port=8000, password="hackme", mount="station.mp3", name="OwnFM", radio)
 EOF
   exit 0
@@ -31,14 +32,13 @@ def varname(slug):
         v = 's_' + v
     return v
 
-lines = ['settings.log.level.set(3)', '']
+lines = ['settings.log.level.set(3)', 'settings.request.timeout.set(120.)', 'settings.http.normalize_url.set(false)', '']
 for s in stations:
     slug = s['slug']
     v = varname(slug)
     lines.append(f'# Station: {slug}')
     lines.append(f'music_{v} = playlist(mode="normal", reload=60, reload_mode="watch", "/playlists/{slug}.m3u")')
-    lines.append(f'radio_{v} = music_{v}')
-    lines.append(f'radio_{v} = fallback([radio_{v}, blank()])')
+    lines.append(f'radio_{v} = mksafe(music_{v})')
     lines.append(f'output.icecast(%mp3(bitrate=192, samplerate=44100, stereo=true), host="icecast", port=8000, password="hackme", mount="{slug}.mp3", name="OwnFM {slug}", radio_{v})')
     lines.append('')
 

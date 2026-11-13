@@ -22,6 +22,7 @@ export interface AppOptions {
   dbPath?: string;
   connectorFactory?: (c: Connection) => ReturnType<typeof createConnector>;
   playlistDir?: string;
+  cacheTracks?: boolean;
 }
 
 export function buildApp(opts: AppOptions = {}): FastifyInstance {
@@ -30,7 +31,7 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
   const stations = new StationService(db);
   const connectorFactory = opts.connectorFactory ?? createConnector;
   const scheduler = new Scheduler(db, connections, connectorFactory);
-  const broadcast = new BroadcastService(stations, scheduler, opts.playlistDir);
+  const broadcast = new BroadcastService(stations, scheduler, opts.playlistDir, undefined, opts.cacheTracks);
 
   const app = Fastify({ logger: false });
   (app as any).broadcast = broadcast;
@@ -171,6 +172,49 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     if (!isBroadcast(s)) return reply.code(400).send({ error: "station is not a broadcast station" });
     const slug = slugify(s.name, s.id);
     return { url: broadcast.mountUrl(slug), liveUrl: `/api/stations/${id}/stream/live`, mount: `/${slug}.mp3`, slug };
+  });
+
+  // Generic media proxy: fetches a media-server stream URL (validated against
+  // known connections) and pipes it. Used by Liquidsoap so it never has to fetch
+  // from remote media servers directly (avoids timeouts / Cloudflare blocks).
+  app.get("/api/proxy/stream", async (req, reply) => {
+    const q = z.object({ url: z.string().url() }).safeParse(req.query);
+    if (!q.success) return reply.code(400).send({ error: "bad query" });
+    const target = q.data.url;
+    // validate origin against known connections
+    const targetOrigin = new URL(target).origin;
+    const allowed = connections.list().some((c) => {
+      try { return new URL(c.baseUrl).origin === targetOrigin; } catch { return false; }
+    });
+    if (!allowed) return reply.code(403).send({ error: "origin not allowed" });
+    let res: Response;
+    try {
+      res = await fetch(target);
+    } catch (e) {
+      return reply.code(502).send({ error: (e as Error).message });
+    }
+    if (!res.ok || !res.body) return reply.code(502).send({ error: `upstream ${res.status}` });
+    const ct = res.headers.get("content-type") || "audio/mpeg";
+    reply.raw.writeHead(200, {
+      "Content-Type": ct,
+      "Cache-Control": "no-cache, no-store",
+      "Connection": "keep-alive",
+    });
+    const reader = res.body.getReader();
+    const cleanup = () => { try { reader.cancel(); } catch {} };
+    req.raw.on("close", cleanup);
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        reply.raw.write(Buffer.from(value));
+      }
+    } catch {
+      // client gone
+    } finally {
+      cleanup();
+      try { reply.raw.end(); } catch {}
+    }
   });
 
   // Browser-friendly proxy of the Icecast mount: buffers until an MP3 frame boundary
