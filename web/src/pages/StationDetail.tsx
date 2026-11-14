@@ -28,14 +28,6 @@ export default function StationDetail() {
   const isBroadcast = station?.mode === "broadcast" || station?.mode === "both";
   const isPersonal = station?.mode === "personal" || station?.mode === "both";
 
-  const applicableSections: SectionId[] = [];
-  if (isBroadcast) applicableSections.push("broadcast");
-  if (isPersonal) applicableSections.push("personal");
-  applicableSections.push("pool");
-
-  // default order: broadcast, personal, pool
-  const defaultOrder: SectionId[] = applicableSections;
-
   useEffect(() => {
     if (!id) return;
     (async () => {
@@ -53,18 +45,23 @@ export default function StationDetail() {
           const p = await api<{ tracks: Track[] }>(`/api/stations/${id}/personal?n=10`);
           setTracks(p.tracks);
         }
+        // compute applicable sections from loaded station
+        const secs: SectionId[] = [];
+        if (s.mode === "broadcast" || s.mode === "both") secs.push("broadcast");
+        if (s.mode === "personal" || s.mode === "both") secs.push("personal");
+        secs.push("pool");
         // load saved order
         try {
           const saved = JSON.parse(localStorage.getItem(`ownfm:stationDetail:order:${id}`) || "[]");
           if (Array.isArray(saved) && saved.length) {
-            const filtered = saved.filter((x: string) => applicableSections.includes(x as SectionId));
-            const missing = applicableSections.filter((x) => !filtered.includes(x));
+            const filtered = saved.filter((x: string) => secs.includes(x as SectionId));
+            const missing = secs.filter((x) => !filtered.includes(x));
             setSectionOrder([...filtered, ...missing] as SectionId[]);
           } else {
-            setSectionOrder([...applicableSections]);
+            setSectionOrder([...secs]);
           }
         } catch {
-          setSectionOrder([...applicableSections]);
+          setSectionOrder([...secs]);
         }
       } catch (e: any) { setErr(e.message); }
       finally { setLoading(false); }
@@ -286,7 +283,11 @@ export default function StationDetail() {
     );
   };
 
-  const order = sectionOrder.length ? sectionOrder : defaultOrder;
+  const applicableSections: SectionId[] = [];
+  if (isBroadcast) applicableSections.push("broadcast");
+  if (isPersonal) applicableSections.push("personal");
+  applicableSections.push("pool");
+  const order = sectionOrder.length ? sectionOrder : applicableSections;
 
   return (
     <div>
