@@ -118,18 +118,24 @@ select:focus:not(:focus-visible) { outline: none; }
 }
 .nav .brand::before {
   content: "";
-  width: 24px; height: 24px;
-  background-image: url('/ownfm.svg');
-  background-size: contain;
-  background-repeat: no-repeat;
-  background-position: center;
-  filter: drop-shadow(0 0 4px var(--accent));
-  animation: brandGlow 2.4s ease-in-out infinite alternate;
+  width: 26px; height: 26px;
+  -webkit-mask-image: url('/ownfm.svg');
+  mask-image: url('/ownfm.svg');
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  background: linear-gradient(120deg, #4f8cff, #a855f7, #ec4899, #22d3ee, #4f8cff);
+  background-size: 300% 300%;
+  animation: brandGradient 5s ease infinite;
   flex-shrink: 0;
 }
-@keyframes brandGlow {
-  from { filter: drop-shadow(0 0 3px var(--accent)) drop-shadow(0 0 8px rgba(79,140,255,0.4)); transform: scale(1); }
-  to   { filter: drop-shadow(0 0 8px var(--accent)) drop-shadow(0 0 18px rgba(79,140,255,0.7)); transform: scale(1.06); }
+@keyframes brandGradient {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
 }
 .nav a {
   color: var(--text-2);
