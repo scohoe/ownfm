@@ -149,11 +149,23 @@ Android: open `android/` in Android Studio; `gradlew assembleDebug`
 
 ## 11. Next work
 
-### Immediate (blocking)
-- **Fix Liquidsoap silent output** (see §4). This is the top priority — broadcast
-  streams currently play silence.
+### ✅ Resolved this session
+- Liquidsoap silent output fixed (mksafe). Broadcast audio verified on both
+  local Navidrome and remote media server (-13 / -9 dB). M2 complete.
 
-### M7 (server side)
+### Immediate (next focus): Station building UX
+Make station creation/editing user-friendly and expose the full set of library-
+driven options for the selected music server. Current station rules only support
+genre/artist/decade/playlist/all include/exclude. Expand to:
+- Filter by album, track, year range, bitrate/format, rating, play count,
+  favorites, recently added, recently played.
+- Rule groups with AND/OR, weights, caps, and per-rule track limits.
+- Live preview: show resolved pool size + sample tracks before saving.
+- Saved presets / templates (e.g. "90s Rock", "Chill Jazz").
+- Drag-and-drop rule ordering, inline validation, empty-pool warnings.
+- Web UI: StationDetail + station editor; Android parity later.
+
+### M7 (server side) — after station building
 - Emby connector
 - Dayparting (time-of-day rule overrides in scheduler)
 - ICY/RDS now-playing metadata into Icecast mount
@@ -161,16 +173,11 @@ Android: open `android/` in Android Studio; `gradlew assembleDebug`
 - Tests: connector fixtures + scheduler dayparting
 
 ### Android M6b
-- Standalone mode (connection storage, Jellyfin/Plex connectors)
-- Scheduler wired to local station store
-- Media3 ExoPlayer service (foreground notification, gapless, preloading)
-- Connected mode (Retrofit to server API)
-- TV UX (focus navigation, leanback rows)
-- Station CRUD UI, now playing, up next
+- Standalone mode, scheduler, Media3, connected mode, TV UX, station CRUD UI.
 
 ### Suggested next agent order
-1. Reproduce the silent-output issue with a minimal Liquidsoap config (single file → file/icecast output).
-2. If fixed, verify end-to-end with both local navidrome and remote media server.
+1. Implement station-building UX + expanded rule options (web first, then API).
+2. Add tests for new rule types and preview endpoint.
 3. Then M7, then Android M6b.
 
 ## 12. Useful commands
