@@ -34,6 +34,25 @@ const RULE_LABELS: Record<string, string> = {
 
 const NO_VALUE = ["all", "favorites", "recentlyAdded", "recentlyPlayed"];
 
+const RULE_HINTS: Record<string, string> = {
+  genre: "Match tracks by genre name.",
+  artist: "Match tracks by artist name (contains).",
+  album: "Match tracks by album name (contains).",
+  track: "Match tracks by title (contains).",
+  decade: "Tracks from a decade (e.g. 1980s).",
+  year: "Tracks from a single year.",
+  yearRange: "Tracks within a year range (min–max).",
+  playlist: "All tracks in a media-server playlist.",
+  all: "Every track in the library.",
+  bitrate: "Filter by bitrate range (kbps).",
+  format: "Filter by file format (mp3, flac, …).",
+  rating: "Filter by rating range.",
+  playCount: "Filter by play count range.",
+  favorites: "Starred/favorite tracks.",
+  recentlyAdded: "Added within N days.",
+  recentlyPlayed: "Played within N days.",
+};
+
 export default function StationNew({ edit = false }: { edit?: boolean }) {
   const nav = useNavigate();
   const { id } = useParams();
@@ -60,6 +79,11 @@ export default function StationNew({ edit = false }: { edit?: boolean }) {
   const [dragInfo, setDragInfo] = useState<{ list: "inc" | "exc"; index: number } | null>(null);
   const [advanced, setAdvanced] = useState(false);
   const [activePreset, setActivePreset] = useState<string | null>(null);
+  const [expandedCats, setExpandedCats] = useState<Record<string, boolean>>({ Essentials: true });
+  const [genresExpanded, setGenresExpanded] = useState(false);
+  function toggleCat(cat: string) {
+    setExpandedCats((prev) => ({ ...prev, [cat]: !prev[cat] }));
+  }
 
   useEffect(() => {
     (async () => {
@@ -292,7 +316,7 @@ export default function StationNew({ edit = false }: { edit?: boolean }) {
             style={dragInfo?.list === listKey && dragInfo.index === i ? { borderColor: "var(--accent)", background: "var(--accent-soft)" } : undefined}
           >
             <span className="handle" aria-label="drag handle">☰</span>
-            <select value={r.type} onChange={(e) => updateRule(list, setList, i, { type: e.target.value, value: "", min: null, max: null })} aria-label="Rule type">
+            <select value={r.type} onChange={(e) => updateRule(list, setList, i, { type: e.target.value, value: "", min: null, max: null })} aria-label="Rule type" title={RULE_HINTS[r.type]}>
               {RULE_TYPES.map((t) => <option key={t} value={t}>{RULE_LABELS[t] || t}</option>)}
             </select>
             <div style={{ flex: 2, minWidth: 120 }}>
@@ -332,6 +356,10 @@ export default function StationNew({ edit = false }: { edit?: boolean }) {
 
       {err && <div className="error">{err}</div>}
 
+      <div className="info" style={{ marginBottom: 12 }}>
+        <strong>How rules work:</strong> Include rules define what enters the pool. Multiple rules combine with OR (union) or AND (intersection). Weight boosts a rule's share of picks. Cap limits how many tracks a rule contributes. Exclude rules remove matches. Artist separation and no-repeat window keep playback varied.
+      </div>
+
       {/* Preset gallery */}
       {!edit && presets.length > 0 && (
         <div className="card">
@@ -346,30 +374,41 @@ export default function StationNew({ edit = false }: { edit?: boolean }) {
               (groups[cat] ||= []).push(p);
             });
             const cats = Object.keys(groups).sort();
-            return cats.map((cat) => (
-              <div key={cat} style={{ marginTop: 12 }}>
-                <div className="muted-2" style={{ marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.06em" }}>{cat}</div>
-                <div className="preset-grid">
-                  {groups[cat].map((p) => (
-                    <div
-                      key={p.id}
-                      className="preset-card"
-                      onClick={() => loadPreset(p.id)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => { if (e.key === "Enter") loadPreset(p.id); }}
-                      style={activePreset === p.id ? { borderColor: "var(--accent)", background: "var(--accent-soft)" } : undefined}
-                    >
-                      <h4>{p.name}</h4>
-                      <div className="desc">{p.description || "No description"}</div>
-                      <div className="muted-2" style={{ marginTop: 6 }}>
-                        {(p.rules?.include?.length ?? 0)} include · {(p.rules?.exclude?.length ?? 0)} exclude
-                      </div>
+            return cats.map((cat) => {
+              const open = !!expandedCats[cat];
+              return (
+                <div key={cat} style={{ marginTop: 10 }}>
+                  <button
+                    type="button"
+                    className="btn ghost sm"
+                    onClick={() => toggleCat(cat)}
+                    aria-expanded={open}
+                    style={{ padding: "4px 8px", width: "100%", justifyContent: "space-between" }}
+                  >
+                    <span style={{ textTransform: "uppercase", letterSpacing: "0.06em", fontSize: 12 }}>{cat} ({groups[cat].length})</span>
+                    <span>{open ? "▾" : "▸"}</span>
+                  </button>
+                  {open && (
+                    <div className="preset-grid" style={{ marginTop: 6 }}>
+                      {groups[cat].map((p) => (
+                        <div
+                          key={p.id}
+                          className="preset-card preset-card-sm"
+                          onClick={() => loadPreset(p.id)}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => { if (e.key === "Enter") loadPreset(p.id); }}
+                          style={activePreset === p.id ? { borderColor: "var(--accent)", background: "var(--accent-soft)" } : undefined}
+                        >
+                          <h4>{p.name}</h4>
+                          <div className="desc">{p.description || "No description"}</div>
+                        </div>
+                      ))}
                     </div>
-                  ))}
+                  )}
                 </div>
-              </div>
-            ));
+              );
+            });
           })()}
           {currentPreset && (
             <div className="info" style={{ marginTop: 8 }}>
@@ -382,37 +421,47 @@ export default function StationNew({ edit = false }: { edit?: boolean }) {
       {/* Dynamic genre presets from selected connection */}
       {!edit && genres.length > 0 && (
         <div className="card">
-          <div className="between">
-            <h3 style={{ margin: 0 }}>From your library</h3>
-            <span className="muted-2">{genres.length} genres</span>
-          </div>
-          <p className="muted" style={{ marginTop: 4 }}>One-click stations built from each genre in your connected library.</p>
-          <div className="preset-grid">
-            {genres.map((g) => (
-              <div
-                key={g}
-                className="preset-card"
-                onClick={() => {
-                  setIncludes([{ type: "genre", value: g, weight: 1 }]);
-                  setExcludes([]);
-                  setIncludeMode("or");
-                  setActivePreset(null);
-                  toast.push(`Loaded genre "${g}"`, "success");
-                }}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => { if (e.key === "Enter") {
-                  setIncludes([{ type: "genre", value: g, weight: 1 }]);
-                  setExcludes([]);
-                  setIncludeMode("or");
-                  setActivePreset(null);
-                }}}
-              >
-                <h4>{g}</h4>
-                <div className="desc">All tracks tagged {g}.</div>
+          <button
+            type="button"
+            className="btn ghost sm"
+            onClick={() => setGenresExpanded((v) => !v)}
+            aria-expanded={genresExpanded}
+            style={{ width: "100%", justifyContent: "space-between", padding: "4px 8px" }}
+          >
+            <span style={{ textTransform: "uppercase", letterSpacing: "0.06em", fontSize: 12 }}>From your library ({genres.length} genres)</span>
+            <span>{genresExpanded ? "▾" : "▸"}</span>
+          </button>
+          {genresExpanded && (
+            <>
+              <p className="muted" style={{ marginTop: 8 }}>One-click stations built from each genre in your connected library.</p>
+              <div className="preset-grid">
+                {genres.map((g) => (
+                  <div
+                    key={g}
+                    className="preset-card preset-card-sm"
+                    onClick={() => {
+                      setIncludes([{ type: "genre", value: g, weight: 1 }]);
+                      setExcludes([]);
+                      setIncludeMode("or");
+                      setActivePreset(null);
+                      toast.push(`Loaded genre "${g}"`, "success");
+                    }}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => { if (e.key === "Enter") {
+                      setIncludes([{ type: "genre", value: g, weight: 1 }]);
+                      setExcludes([]);
+                      setIncludeMode("or");
+                      setActivePreset(null);
+                    }}}
+                  >
+                    <h4>{g}</h4>
+                    <div className="desc">All tracks tagged {g}.</div>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </>
+          )}
         </div>
       )}
 
