@@ -81,6 +81,7 @@ export default function StationNew({ edit = false }: { edit?: boolean }) {
   const [activePreset, setActivePreset] = useState<string | null>(null);
   const [expandedCats, setExpandedCats] = useState<Record<string, boolean>>({ Essentials: true });
   const [genresExpanded, setGenresExpanded] = useState(false);
+  const [playlistsExpanded, setPlaylistsExpanded] = useState(false);
   const [presetQuery, setPresetQuery] = useState("");
   function toggleCat(cat: string) {
     setExpandedCats((prev) => ({ ...prev, [cat]: !prev[cat] }));
@@ -444,51 +445,103 @@ export default function StationNew({ edit = false }: { edit?: boolean }) {
       )}
 
       {/* Dynamic genre presets from selected connection */}
-      {!edit && genres.length > 0 && (
+      {!edit && (genres.length > 0 || playlists.length > 0) && (
         <div className="card">
-          <button
-            type="button"
-            className="btn ghost sm"
-            onClick={() => setGenresExpanded((v) => !v)}
-            aria-expanded={genresExpanded}
-            style={{ width: "100%", justifyContent: "space-between", padding: "4px 8px" }}
-          >
-            <span style={{ textTransform: "uppercase", letterSpacing: "0.06em", fontSize: 12 }}>From your library ({genres.length} genres)</span>
-            <span>{genresExpanded ? "▾" : "▸"}</span>
-          </button>
-          {genresExpanded && (
-            <>
-              <p className="muted" style={{ marginTop: 8 }}>One-click stations built from each genre in your connected library.</p>
-              <div className="preset-grid">
-                {genres
+          <h3 style={{ margin: 0 }}>From your library</h3>
+          <p className="muted" style={{ marginTop: 4 }}>One-click stations built from your connected library.</p>
+
+          {genres.length > 0 && (
+            <div style={{ marginTop: 8 }}>
+              <button
+                type="button"
+                className="btn ghost sm"
+                onClick={() => setGenresExpanded((v) => !v)}
+                aria-expanded={genresExpanded}
+                style={{ width: "100%", justifyContent: "space-between", padding: "4px 8px" }}
+              >
+                <span style={{ textTransform: "uppercase", letterSpacing: "0.06em", fontSize: 12 }}>Genres ({genres.length})</span>
+                <span>{genresExpanded ? "▾" : "▸"}</span>
+              </button>
+              {genresExpanded && (
+                <div className="preset-grid" style={{ marginTop: 6 }}>
+                  {genres
                     .filter((g) => !presetQuery.trim() || g.toLowerCase().includes(presetQuery.trim().toLowerCase()))
                     .map((g) => (
-                  <div
-                    key={g}
-                    className="preset-card preset-card-sm"
-                    onClick={() => {
-                      setIncludes([{ type: "genre", value: g, weight: 1 }]);
-                      setExcludes([]);
-                      setIncludeMode("or");
-                      setActivePreset(null);
-                      setName(g);
-                  toast.push(`Loaded genre "${g}"`, "success");
-                    }}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => { if (e.key === "Enter") {
-                      setIncludes([{ type: "genre", value: g, weight: 1 }]);
-                      setExcludes([]);
-                      setIncludeMode("or");
-                      setActivePreset(null);
-                    }}}
-                  >
-                    <h4>{g}</h4>
-                    <div className="desc">All tracks tagged {g}.</div>
-                  </div>
-                ))}
-              </div>
-            </>
+                      <div
+                        key={g}
+                        className="preset-card preset-card-sm"
+                        onClick={() => {
+                          setIncludes([{ type: "genre", value: g, weight: 1 }]);
+                          setExcludes([]);
+                          setIncludeMode("or");
+                          setActivePreset(null);
+                          setName(g);
+                          toast.push(`Loaded genre "${g}"`, "success");
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => { if (e.key === "Enter") {
+                          setIncludes([{ type: "genre", value: g, weight: 1 }]);
+                          setExcludes([]);
+                          setIncludeMode("or");
+                          setActivePreset(null);
+                          setName(g);
+                        }}}
+                      >
+                        <h4>{g}</h4>
+                        <div className="desc">All tracks tagged {g}.</div>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {playlists.length > 0 && (
+            <div style={{ marginTop: 8 }}>
+              <button
+                type="button"
+                className="btn ghost sm"
+                onClick={() => setPlaylistsExpanded((v) => !v)}
+                aria-expanded={playlistsExpanded}
+                style={{ width: "100%", justifyContent: "space-between", padding: "4px 8px" }}
+              >
+                <span style={{ textTransform: "uppercase", letterSpacing: "0.06em", fontSize: 12 }}>Playlists ({playlists.length})</span>
+                <span>{playlistsExpanded ? "▾" : "▸"}</span>
+              </button>
+              {playlistsExpanded && (
+                <div className="preset-grid" style={{ marginTop: 6 }}>
+                  {playlists
+                    .filter((p) => !presetQuery.trim() || p.name.toLowerCase().includes(presetQuery.trim().toLowerCase()))
+                    .map((p) => (
+                      <div
+                        key={p.id}
+                        className="preset-card preset-card-sm"
+                        onClick={() => {
+                          setIncludes([{ type: "playlist", value: p.id, weight: 1 }]);
+                          setExcludes([]);
+                          setIncludeMode("or");
+                          setActivePreset(null);
+                          setName(p.name);
+                          toast.push(`Loaded playlist "${p.name}"`, "success");
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => { if (e.key === "Enter") {
+                          setIncludes([{ type: "playlist", value: p.id, weight: 1 }]);
+                          setExcludes([]);
+                          setIncludeMode("or");
+                          setActivePreset(null);
+                          setName(p.name);
+                        }}}
+                      >
+                        <h4>{p.name}</h4>
+                        <div className="desc">All tracks in this playlist.</div>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
           )}
         </div>
       )}
