@@ -198,7 +198,7 @@ export default function StationNew({ edit = false }: { edit?: boolean }) {
     if (p.rules.noRepeatHours != null) setNoRepeat(p.rules.noRepeatHours);
     if (p.rules.crossfadeSec != null) setCrossfade(p.rules.crossfadeSec);
     setActivePreset(pid);
-    if (!name.trim()) setName(p.name);
+    setName(p.name);
     toast.push(`Loaded preset "${p.name}"`, "success");
   }
 
@@ -471,7 +471,7 @@ export default function StationNew({ edit = false }: { edit?: boolean }) {
                       setExcludes([]);
                       setIncludeMode("or");
                       setActivePreset(null);
-                      if (!name.trim()) setName(g);
+                      setName(g);
                   toast.push(`Loaded genre "${g}"`, "success");
                     }}
                     role="button"
