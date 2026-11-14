@@ -152,18 +152,25 @@ Android: open `android/` in Android Studio; `gradlew assembleDebug`
 ### ✅ Resolved this session
 - Liquidsoap silent output fixed (mksafe). Broadcast audio verified on both
   local Navidrome and remote media server (-13 / -9 dB). M2 complete.
+- Station building UX implemented (`feat(stations)`): expanded rule types, AND/OR
+  groups, weights/caps, live pool preview, presets, drag-and-drop ordering,
+  empty-pool warnings; web editor + API + tests; Android models synced.
 
-### Immediate (next focus): Station building UX
-Make station creation/editing user-friendly and expose the full set of library-
-driven options for the selected music server. Current station rules only support
-genre/artist/decade/playlist/all include/exclude. Expand to:
-- Filter by album, track, year range, bitrate/format, rating, play count,
-  favorites, recently added, recently played.
-- Rule groups with AND/OR, weights, caps, and per-rule track limits.
-- Live preview: show resolved pool size + sample tracks before saving.
-- Saved presets / templates (e.g. "90s Rock", "Chill Jazz").
-- Drag-and-drop rule ordering, inline validation, empty-pool warnings.
-- Web UI: StationDetail + station editor; Android parity later.
+### Immediate (next focus): UI/UX usability & design pass
+Focus: usability, design, and overall look/feel of stations and UI. Station
+building features are implemented; now polish the experience. Priorities:
+- Visual design system: consistent spacing, typography, color, cards, badges,
+  empty states, loading skeletons, and responsive layout (phone/tablet/desktop).
+- Station editor UX: clearer rule builder, better labels/help text, preset
+  gallery with previews, validation inline, drag affordances, undo/remove
+  confirmations, and compact/advanced modes.
+- StationDetail: richer now-playing, pool health, sample tracks, playback
+  controls, warnings, and clear broadcast vs personal affordances.
+- Stations list: search/filter/sort, status badges, quick actions, empty state.
+- Connections: setup wizard, test feedback, metadata browsing, error states.
+- Accessibility: keyboard navigation, focus states, ARIA labels, contrast.
+- Micro-interactions: toasts, transitions, disable states, optimistic updates.
+- Android parity for station building UI later; web first.
 
 ### M7 (server side) — after station building
 - Emby connector
@@ -176,9 +183,10 @@ genre/artist/decade/playlist/all include/exclude. Expand to:
 - Standalone mode, scheduler, Media3, connected mode, TV UX, station CRUD UI.
 
 ### Suggested next agent order
-1. Implement station-building UX + expanded rule options (web first, then API).
-2. Add tests for new rule types and preview endpoint.
-3. Then M7, then Android M6b.
+1. UI/UX usability & design pass (web first): polish stations, editor, detail,
+   connections, accessibility, and responsive layout.
+2. Add/adjust tests for any new UI-facing API changes.
+3. Then M7, then Android M6b/parity.
 
 ## 12. Useful commands
 
