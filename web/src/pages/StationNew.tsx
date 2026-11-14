@@ -1,6 +1,7 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
+import { useToast } from "../toast";
 
 interface Rule {
   type: string;
@@ -22,9 +23,21 @@ const RULE_TYPES = [
   "favorites", "recentlyAdded", "recentlyPlayed",
 ];
 
+const RULE_LABELS: Record<string, string> = {
+  genre: "Genre", artist: "Artist", album: "Album", track: "Track title",
+  decade: "Decade", year: "Year", yearRange: "Year range",
+  playlist: "Playlist", all: "All tracks",
+  bitrate: "Bitrate (kbps)", format: "Format",
+  rating: "Rating", playCount: "Play count",
+  favorites: "Favorites", recentlyAdded: "Recently added", recentlyPlayed: "Recently played",
+};
+
+const NO_VALUE = ["all", "favorites", "recentlyAdded", "recentlyPlayed"];
+
 export default function StationNew({ edit = false }: { edit?: boolean }) {
   const nav = useNavigate();
   const { id } = useParams();
+  const toast = useToast();
   const [name, setName] = useState("");
   const [mode, setMode] = useState("both");
   const [description, setDescription] = useState("");
@@ -44,7 +57,9 @@ export default function StationNew({ edit = false }: { edit?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<any>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
-  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dragInfo, setDragInfo] = useState<{ list: "inc" | "exc"; index: number } | null>(null);
+  const [advanced, setAdvanced] = useState(false);
+  const [activePreset, setActivePreset] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -101,7 +116,7 @@ export default function StationNew({ edit = false }: { edit?: boolean }) {
   function buildRules() {
     const inc = includes
       .map(normalizeRule)
-      .filter((r) => r.value.trim() !== "" || ["all", "favorites", "recentlyAdded", "recentlyPlayed"].includes(r.type));
+      .filter((r) => r.value.trim() !== "" || NO_VALUE.includes(r.type));
     return {
       include: inc,
       exclude: excludes.map(normalizeRule),
@@ -127,7 +142,6 @@ export default function StationNew({ edit = false }: { edit?: boolean }) {
     }
   }, [includes, excludes, includeMode, artistSep, noRepeat, crossfade, connId]);
 
-  // auto-preview (debounced)
   useEffect(() => {
     const t = setTimeout(() => { runPreview(); }, 600);
     return () => clearTimeout(t);
@@ -143,8 +157,9 @@ export default function StationNew({ edit = false }: { edit?: boolean }) {
       } else {
         await api("/api/stations", { method: "POST", body: JSON.stringify({ name, mode, description, rules }) });
       }
+      toast.push(edit ? "Station updated" : "Station created", "success");
       nav("/");
-    } catch (e: any) { setErr(e.message); }
+    } catch (e: any) { setErr(e.message); toast.push(e.message || "Save failed", "error"); }
     finally { setBusy(false); }
   }
 
@@ -157,55 +172,63 @@ export default function StationNew({ edit = false }: { edit?: boolean }) {
     if (p.rules.artistSeparation != null) setArtistSep(p.rules.artistSeparation);
     if (p.rules.noRepeatHours != null) setNoRepeat(p.rules.noRepeatHours);
     if (p.rules.crossfadeSec != null) setCrossfade(p.rules.crossfadeSec);
+    setActivePreset(pid);
+    toast.push(`Loaded preset "${p.name}"`, "success");
   }
 
-  // drag handlers
-  function onDragStart(i: number) { setDragIndex(i); }
+  // drag handlers (per-list)
+  function onDragStart(list: "inc" | "exc", i: number) { setDragInfo({ list, index: i }); }
   function onDragOver(e: React.DragEvent) { e.preventDefault(); }
-  function onDrop(i: number) {
-    if (dragIndex == null || dragIndex === i) { setDragIndex(null); return; }
-    const next = [...includes];
-    const [moved] = next.splice(dragIndex, 1);
+  function onDrop(list: "inc" | "exc", i: number) {
+    if (!dragInfo || dragInfo.list !== list || dragInfo.index === i) { setDragInfo(null); return; }
+    const setter = list === "inc" ? setIncludes : setExcludes;
+    const src = list === "inc" ? includes : excludes;
+    const next = [...src];
+    const [moved] = next.splice(dragInfo.index, 1);
     next.splice(i, 0, moved);
-    setIncludes(next);
-    setDragIndex(null);
+    setter(next);
+    setDragInfo(null);
   }
 
   const validationErrors: string[] = [];
-  if (!name.trim() && edit === false) {} // name required handled by browser
   if (includes.length === 0) validationErrors.push("At least one include rule is required.");
   includes.forEach((r, i) => {
-    const noValueNeeded = ["all", "favorites", "recentlyAdded", "recentlyPlayed"].includes(r.type);
+    const noValueNeeded = NO_VALUE.includes(r.type);
     if (!noValueNeeded && !(r.value || "").trim()) validationErrors.push(`Include rule ${i + 1} is missing a value.`);
   });
+  if (!name.trim() && edit) validationErrors.push("Station name is required.");
+
+  const removeRule = (list: Rule[], setList: (r: Rule[]) => void, i: number) => {
+    setList(list.filter((_, j) => j !== i));
+  };
 
   const renderValueInput = (r: Rule, onChange: (patch: Partial<Rule>) => void) => {
     switch (r.type) {
       case "genre":
         return (
-          <select value={r.value} onChange={(e) => onChange({ value: e.target.value })}>
+          <select value={r.value} onChange={(e) => onChange({ value: e.target.value })} aria-label="Genre">
             <option value="">— pick genre —</option>
             {genres.map((g) => <option key={g} value={g}>{g}</option>)}
           </select>
         );
       case "decade":
         return (
-          <select value={r.value} onChange={(e) => onChange({ value: e.target.value })}>
+          <select value={r.value} onChange={(e) => onChange({ value: e.target.value })} aria-label="Decade">
             <option value="">— pick decade —</option>
             {decades.map((d) => <option key={d} value={String(d)}>{d}s</option>)}
           </select>
         );
       case "playlist":
         return (
-          <select value={r.value} onChange={(e) => onChange({ value: e.target.value })}>
+          <select value={r.value} onChange={(e) => onChange({ value: e.target.value })} aria-label="Playlist">
             <option value="">— pick playlist —</option>
             {playlists.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         );
       case "all":
-        return <input value="*" disabled />;
+        return <input value="*" disabled aria-label="all tracks" />;
       case "favorites":
-        return <input value="favorites" disabled />;
+        return <input value="favorites" disabled aria-label="favorites" />;
       case "year":
         return <input type="number" placeholder="year" value={r.value} onChange={(e) => onChange({ value: e.target.value })} />;
       case "yearRange":
@@ -249,54 +272,108 @@ export default function StationNew({ edit = false }: { edit?: boolean }) {
     }
   };
 
-  const RuleEditor = ({ list, setList, title, allowWeight }: { list: Rule[]; setList: (r: Rule[]) => void; title: string; allowWeight: boolean }) => (
+  const RuleEditor = ({ list, setList, title, allowWeight, listKey }: { list: Rule[]; setList: (r: Rule[]) => void; title: string; allowWeight: boolean; listKey: "inc" | "exc" }) => (
     <div className="card">
-      <h3>{title}</h3>
-      {list.map((r, i) => (
-        <div
-          className="row rule"
-          key={i}
-          draggable
-          onDragStart={() => onDragStart(i)}
-          onDragOver={onDragOver}
-          onDrop={() => onDrop(i)}
-          style={{ alignItems: "center" }}
-        >
-          <span style={{ cursor: "grab", paddingRight: 6 }}>☰</span>
-          <select value={r.type} onChange={(e) => updateRule(list, setList, i, { type: e.target.value, value: "", min: null, max: null })}>
-            {RULE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
-          {renderValueInput(r, (patch) => updateRule(list, setList, i, patch))}
-          {allowWeight && (
-            <input type="number" step="0.1" min="0.1" style={{ width: 70 }} value={r.weight}
-              onChange={(e) => updateRule(list, setList, i, { weight: Number(e.target.value) })} title="weight" />
-          )}
-          <input type="number" min="0" placeholder="cap" style={{ width: 60 }} value={r.limit ?? ""}
-            onChange={(e) => updateRule(list, setList, i, { limit: e.target.value ? Number(e.target.value) : undefined })} title="cap/limit" />
-          <button type="button" className="danger" onClick={() => setList(list.filter((_, j) => j !== i))}>×</button>
-        </div>
-      ))}
-      <button type="button" onClick={() => setList([...list, { type: "genre", value: "", weight: 1 }])}>+ add rule</button>
+      <div className="between">
+        <h3 style={{ margin: 0 }}>{title}</h3>
+        <span className="muted-2">{list.length} rule{list.length === 1 ? "" : "s"}</span>
+      </div>
+      {list.length === 0 && <div className="muted" style={{ marginTop: 8 }}>No rules yet.</div>}
+      {list.map((r, i) => {
+        const missing = !NO_VALUE.includes(r.type) && !(r.value || "").trim();
+        return (
+          <div
+            className="rule"
+            key={i}
+            draggable
+            onDragStart={() => onDragStart(listKey, i)}
+            onDragOver={onDragOver}
+            onDrop={() => onDrop(listKey, i)}
+            style={dragInfo?.list === listKey && dragInfo.index === i ? { borderColor: "var(--accent)", background: "var(--accent-soft)" } : undefined}
+          >
+            <span className="handle" aria-label="drag handle">☰</span>
+            <select value={r.type} onChange={(e) => updateRule(list, setList, i, { type: e.target.value, value: "", min: null, max: null })} aria-label="Rule type">
+              {RULE_TYPES.map((t) => <option key={t} value={t}>{RULE_LABELS[t] || t}</option>)}
+            </select>
+            <div style={{ flex: 2, minWidth: 120 }}>
+              {renderValueInput(r, (patch) => updateRule(list, setList, i, patch))}
+              {missing && <div className="muted-2" style={{ color: "var(--warn)", marginTop: 2 }}>value required</div>}
+            </div>
+            {allowWeight && (
+              <input type="number" step="0.1" min="0.1" style={{ width: 70 }} value={r.weight}
+                onChange={(e) => updateRule(list, setList, i, { weight: Number(e.target.value) })} title="weight" aria-label="weight" />
+            )}
+            <input type="number" min="0" placeholder="cap" style={{ width: 60 }} value={r.limit ?? ""}
+              onChange={(e) => updateRule(list, setList, i, { limit: e.target.value ? Number(e.target.value) : undefined })} title="cap/limit" aria-label="cap" />
+            <button type="button" className="remove" onClick={() => removeRule(list, setList, i)} aria-label="remove rule">×</button>
+          </div>
+        );
+      })}
+      <button type="button" className="btn secondary sm" style={{ marginTop: 8 }}
+        onClick={() => setList([...list, { type: "genre", value: "", weight: 1 }])}>
+        + add rule
+      </button>
     </div>
   );
 
+  const currentPreset = presets.find((p) => p.id === activePreset);
+
   return (
     <div>
-      <h1>{edit ? "Edit station" : "New station"}</h1>
+      <div className="between" style={{ marginBottom: 4 }}>
+        <div>
+          <h1>{edit ? "Edit station" : "New station"}</h1>
+          <p className="muted">{edit ? "Update your station's rules and playback settings." : "Build a station from your media library."}</p>
+        </div>
+        <button className="btn ghost sm" onClick={() => setAdvanced((a) => !a)} aria-pressed={advanced}>
+          {advanced ? "Simple mode" : "Advanced mode"}
+        </button>
+      </div>
+
       {err && <div className="error">{err}</div>}
+
+      {/* Preset gallery */}
+      {!edit && presets.length > 0 && (
+        <div className="card">
+          <div className="between">
+            <h3 style={{ margin: 0 }}>Start from a preset</h3>
+            <span className="muted-2">{presets.length} available</span>
+          </div>
+          <div className="preset-grid">
+            {presets.map((p) => (
+              <div
+                key={p.id}
+                className="preset-card"
+                onClick={() => loadPreset(p.id)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => { if (e.key === "Enter") loadPreset(p.id); }}
+                style={activePreset === p.id ? { borderColor: "var(--accent)", background: "var(--accent-soft)" } : undefined}
+              >
+                <h4>{p.name}</h4>
+                <div className="desc">{p.description || "No description"}</div>
+                <div className="muted-2" style={{ marginTop: 6 }}>
+                  {(p.rules?.include?.length ?? 0)} include · {(p.rules?.exclude?.length ?? 0)} exclude
+                </div>
+              </div>
+            ))}
+          </div>
+          {currentPreset && (
+            <div className="info" style={{ marginTop: 8 }}>
+              Loaded "{currentPreset.name}" — tweak rules below, then create.
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="row" style={{ marginBottom: 12 }}>
-        <label style={{ flex: 1 }}>
-          Preset
-          <select onChange={(e) => { if (e.target.value) loadPreset(e.target.value); }} defaultValue="">
-            <option value="">— choose a preset —</option>
-            {presets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-        </label>
         <label style={{ flex: 1 }}>
           Connection (for preview)
           <select value={connId} onChange={(e) => setConnId(e.target.value)}>
-            {connections.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            {connections.length === 0 && <option value="">No connections</option>}
+            {connections.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.type})</option>)}
           </select>
+          <span className="hint">Used for live pool preview only.</span>
         </label>
       </div>
 
@@ -307,50 +384,93 @@ export default function StationNew({ edit = false }: { edit?: boolean }) {
       )}
 
       <form className="card" onSubmit={submit}>
-        <label>Name<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
-        <label>Mode
-          <select value={mode} onChange={(e) => setMode(e.target.value)}>
-            <option value="both">Both (broadcast + personal)</option>
-            <option value="broadcast">Broadcast only</option>
-            <option value="personal">Personal only</option>
-          </select>
-        </label>
-        <label>Description<input value={description} onChange={(e) => setDescription(e.target.value)} /></label>
-
-        <div className="card" style={{ marginTop: 8 }}>
-          <h3>Include combination</h3>
+        <div className="grid-2">
           <label>
-            <select value={includeMode} onChange={(e) => setIncludeMode(e.target.value as "or" | "and")}>
-              <option value="or">OR (any rule matches)</option>
-              <option value="and">AND (all rules must match)</option>
+            Name
+            <input value={name} onChange={(e) => setName(e.target.value)} required placeholder="e.g. Jazz Nights" />
+          </label>
+          <label>
+            Mode
+            <select value={mode} onChange={(e) => setMode(e.target.value)}>
+              <option value="both">Both (broadcast + personal)</option>
+              <option value="broadcast">Broadcast only</option>
+              <option value="personal">Personal only</option>
             </select>
           </label>
         </div>
+        <label>
+          Description
+          <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Optional" />
+        </label>
 
-        <RuleEditor list={includes} setList={setIncludes} title="Include rules" allowWeight={true} />
-        <RuleEditor list={excludes} setList={setExcludes} title="Exclude rules" allowWeight={false} />
-
-        <div className="card">
-          <h3>Playback</h3>
-          <label>Artist separation (tracks)<input type="number" min="0" max="20" value={artistSep} onChange={(e) => setArtistSep(Number(e.target.value))} /></label>
-          <label>No-repeat window (hours)<input type="number" min="0" max="168" value={noRepeat} onChange={(e) => setNoRepeat(Number(e.target.value))} /></label>
-          <label>Crossfade (sec)<input type="number" min="0" max="30" value={crossfade} onChange={(e) => setCrossfade(Number(e.target.value))} /></label>
+        <div className="card flat" style={{ marginTop: 8 }}>
+          <h3 style={{ marginTop: 0 }}>Include combination</h3>
+          <label>
+            <select value={includeMode} onChange={(e) => setIncludeMode(e.target.value as "or" | "and")}>
+              <option value="or">OR — any rule matches (broader pool)</option>
+              <option value="and">AND — all rules must match (narrower pool)</option>
+            </select>
+            <span className="hint">How multiple include rules combine.</span>
+          </label>
         </div>
 
-        <button disabled={busy || validationErrors.length > 0}>{busy ? "Saving…" : (edit ? "Save" : "Create")}</button>
+        <RuleEditor list={includes} setList={setIncludes} title="Include rules" allowWeight={true} listKey="inc" />
+        <RuleEditor list={excludes} setList={setExcludes} title="Exclude rules" allowWeight={false} listKey="exc" />
+
+        {advanced && (
+          <div className="card">
+            <h3 style={{ marginTop: 0 }}>Playback</h3>
+            <div className="grid-2">
+              <label>
+                Artist separation (tracks)
+                <input type="number" min="0" max="20" value={artistSep} onChange={(e) => setArtistSep(Number(e.target.value))} />
+                <span className="hint">Minimum tracks between same artist.</span>
+              </label>
+              <label>
+                No-repeat window (hours)
+                <input type="number" min="0" max="168" value={noRepeat} onChange={(e) => setNoRepeat(Number(e.target.value))} />
+                <span className="hint">Tracks won't repeat within this window.</span>
+              </label>
+              <label>
+                Crossfade (sec)
+                <input type="number" min="0" max="30" value={crossfade} onChange={(e) => setCrossfade(Number(e.target.value))} />
+              </label>
+            </div>
+          </div>
+        )}
+
+        <div className="row" style={{ marginTop: 12 }}>
+          <button disabled={busy || validationErrors.length > 0}>
+            {busy ? <><span className="spinner" /> Saving…</> : (edit ? "Save changes" : "Create station")}
+          </button>
+          <button type="button" className="secondary" onClick={() => nav("/")}>Cancel</button>
+        </div>
       </form>
 
       <div className="card" style={{ marginTop: 16 }}>
-        <h3>Live pool preview {previewBusy && <span className="muted">(updating…)</span>}</h3>
-        {preview?.error && <div className="error">{preview.error}</div>}
+        <div className="between">
+          <h3 style={{ margin: 0 }}>Live pool preview {previewBusy && <span className="muted">(updating…)</span>}</h3>
+          {preview && !preview.error && (
+            <span className={`badge ${preview.poolSize === 0 ? "danger" : preview.poolSize < 20 ? "warn" : "success"} dot`}>
+              {preview.poolSize === 0 ? "Empty" : preview.poolSize < 20 ? "Small" : "Healthy"}
+            </span>
+          )}
+        </div>
+        {preview?.error && <div className="error" style={{ marginTop: 8 }}>{preview.error}</div>}
         {preview && !preview.error && (
-          <div>
-            <div><strong>{preview.poolSize}</strong> tracks · {preview.tracksPerHour?.toFixed?.(1)} tracks/hr · no-repeat cap {preview.noRepeatCap}h</div>
-            {preview.warning && <div className="warn">{preview.warning}</div>}
-            {preview.poolSize === 0 && <div className="warn">Pool is empty — broaden your rules.</div>}
+          <div style={{ marginTop: 8 }}>
+            <div className="row">
+              <span><strong>{preview.poolSize}</strong> tracks</span>
+              <span className="muted">·</span>
+              <span>{preview.tracksPerHour?.toFixed?.(1)} tracks/hr</span>
+              <span className="muted">·</span>
+              <span>no-repeat cap {preview.noRepeatCap}h</span>
+            </div>
+            {preview.warning && <div className="warn" style={{ marginTop: 8 }}>{preview.warning}</div>}
+            {preview.poolSize === 0 && <div className="warn" style={{ marginTop: 8 }}>Pool is empty — broaden your rules.</div>}
             {preview.sample?.length > 0 && (
               <div style={{ marginTop: 8 }}>
-                <div className="muted">Sample tracks:</div>
+                <div className="muted" style={{ marginBottom: 4 }}>Sample tracks:</div>
                 <ul className="queue">
                   {preview.sample.map((t: any) => <li key={t.key}>{t.title} — {t.artist} ({t.album}, {t.year})</li>)}
                 </ul>
@@ -358,6 +478,7 @@ export default function StationNew({ edit = false }: { edit?: boolean }) {
             )}
           </div>
         )}
+        {!preview && !previewBusy && <div className="muted" style={{ marginTop: 8 }}>Add rules to see a preview.</div>}
       </div>
     </div>
   );

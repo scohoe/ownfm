@@ -1,6 +1,7 @@
 import { Routes, Route, NavLink, Navigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { api, getToken, setToken } from "./api";
+
 import Connections from "./pages/Connections";
 import Stations from "./pages/Stations";
 import StationNew from "./pages/StationNew";
@@ -18,7 +19,16 @@ export default function App() {
     }).catch(() => setOpenMode(false));
   }, []);
 
-  if (openMode === null) return <div className="loading">Loading…</div>;
+  if (openMode === null) {
+    return (
+      <div className="center">
+        <div>
+          <div className="spinner" style={{ width: 28, height: 28, borderWidth: 3 }} />
+          <div className="muted" style={{ marginTop: 12 }}>Loading OwnFM…</div>
+        </div>
+      </div>
+    );
+  }
 
   if (!openMode && !authed) {
     return <Login onAuth={() => setAuthed(true)} />;
@@ -26,7 +36,8 @@ export default function App() {
 
   return (
     <div className="app">
-      <nav className="nav">
+      <a className="sr-only" href="#main-content">Skip to content</a>
+      <nav className="nav" aria-label="Primary">
         <div className="brand">OwnFM</div>
         <NavLink to="/" end>Stations</NavLink>
         <NavLink to="/connections">Connections</NavLink>
@@ -36,8 +47,13 @@ export default function App() {
             Sign out
           </button>
         )}
+        <div className="nav-footer">
+          <div className="muted-2">
+            {openMode ? "Open mode" : "Authenticated"}
+          </div>
+        </div>
       </nav>
-      <main className="main">
+      <main className="main" id="main-content">
         <Routes>
           <Route path="/" element={<Stations />} />
           <Route path="/connections" element={<Connections />} />
