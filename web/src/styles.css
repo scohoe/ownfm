@@ -118,10 +118,18 @@ select:focus:not(:focus-visible) { outline: none; }
 }
 .nav .brand::before {
   content: "";
-  width: 10px; height: 10px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 12px var(--accent);
+  width: 24px; height: 24px;
+  background-image: url('/ownfm.svg');
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  filter: drop-shadow(0 0 4px var(--accent));
+  animation: brandGlow 2.4s ease-in-out infinite alternate;
+  flex-shrink: 0;
+}
+@keyframes brandGlow {
+  from { filter: drop-shadow(0 0 3px var(--accent)) drop-shadow(0 0 8px rgba(79,140,255,0.4)); transform: scale(1); }
+  to   { filter: drop-shadow(0 0 8px var(--accent)) drop-shadow(0 0 18px rgba(79,140,255,0.7)); transform: scale(1.06); }
 }
 .nav a {
   color: var(--text-2);
@@ -511,6 +519,8 @@ a:hover { color: var(--accent); }
 
 /* per-station resource mini bar */
 .station-res { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.res-link { text-decoration: none; color: inherit; display: block; }
+.res-link:hover { opacity: 0.9; }
 .station-res .res-bar { height: 4px; }
 .station-res .res-val { width: auto; }
 

@@ -1,12 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
-<svg width="100%" height="100%" viewBox="0 0 24 24" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:affinity="https://www.affinity.studio/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linecap:round;stroke-linejoin:round;">
-    <g>
-        <g transform="matrix(-0,1.172853,-1.172853,-0,21.840236,-3.871191)">
-            <circle cx="12.07" cy="8.32" r="2.53" style="fill:none;stroke:black;stroke-width:1.5px;"/>
-        </g>
-        <g transform="matrix(1.172853,0,0,1.172853,-2.074234,0.527007)">
-            <path d="M7.58,4.24C6.599,5.366 6.09,6.828 6.16,8.32C6.16,10.01 6.53,11.07 7.58,12.4M16.42,4.24C17.401,5.366 17.91,6.828 17.84,8.32C17.84,10.01 17.47,11.07 16.42,12.4M4.93,1.68C3.343,3.517 2.52,5.895 2.63,8.32C2.63,11.06 3.23,12.8 4.93,14.96M19.07,1.68C20.657,3.517 21.48,5.895 21.37,8.32C21.48,10.745 20.657,13.123 19.07,14.96M9.54,17.334L9.54,13.444M14.6,17.334L14.6,13.444M12.07,15.38L12.07,17.884" style="fill:none;fill-rule:nonzero;stroke:black;stroke-width:1.5px;"/>
-        </g>
-    </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+	<path fill="currentColor" d="M16 2a14 14 0 1 0 14 14A14 14 0 0 0 16 2m0 26a12 12 0 1 1 12-12a12 12 0 0 1-12 12" />
+	<path fill="currentColor" d="M16 10a6 6 0 1 0 6 6a6 6 0 0 0-6-6" />
 </svg>
