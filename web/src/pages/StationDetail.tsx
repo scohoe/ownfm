@@ -119,10 +119,15 @@ export default function StationDetail() {
       {info && (
         <div className="card">
           <div className="between">
-            <h3 style={{ margin: 0 }}>Pool health</h3>
+            <h3 style={{ margin: 0 }}>Resource usage</h3>
             <span className={`badge ${poolHealth} dot`}>
               {info.poolSize === 0 ? "Empty" : info.poolSize < 20 ? "Small" : "Healthy"}
             </span>
+          </div>
+          <div className="station-res" style={{ marginTop: 8 }}>
+            <span className="muted-2">Pool</span>
+            <div className="res-bar"><div className="res-bar-fill" style={{ width: `${Math.min(100, (info.poolSize / 50) * 100)}%` }} /></div>
+            <span className="res-val">{info.poolSize} tracks</span>
           </div>
           <div className="row" style={{ marginTop: 8 }}>
             <span><strong>{info.poolSize}</strong> tracks</span>

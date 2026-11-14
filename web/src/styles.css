@@ -500,6 +500,20 @@ audio { width: 100%; margin: var(--space-2) 0; border-radius: var(--r-sm); }
 a { color: var(--accent-2); }
 a:hover { color: var(--accent); }
 
+/* resource monitor (sidebar) */
+.resource-monitor { padding: 2px 0; }
+.res-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; font-size: var(--fs-xs); color: var(--text-2); }
+.res-label { width: 52px; flex-shrink: 0; color: var(--muted); }
+.res-bar { flex: 1; height: 6px; background: var(--panel-2); border-radius: var(--r-pill); overflow: hidden; border: 1px solid var(--border); }
+.res-bar-fill { height: 100%; background: var(--accent); border-radius: var(--r-pill); transition: width var(--dur-med) var(--ease); }
+.res-bar-fill.cpu { background: var(--success); }
+.res-val { width: 46px; text-align: right; flex-shrink: 0; color: var(--muted-2); font-variant-numeric: tabular-nums; }
+
+/* per-station resource mini bar */
+.station-res { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.station-res .res-bar { height: 4px; }
+.station-res .res-val { width: auto; }
+
 /* responsive table-ish */
 @media (max-width: 600px) {
   .grid { grid-template-columns: 1fr; }

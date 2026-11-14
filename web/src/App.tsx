@@ -7,7 +7,7 @@ import Stations from "./pages/Stations";
 import StationNew from "./pages/StationNew";
 import StationDetail from "./pages/StationDetail";
 import Login from "./pages/Login";
-
+import ResourceMonitor from "./components/ResourceMonitor";
 export default function App() {
   const [openMode, setOpenMode] = useState<boolean | null>(null);
   const [authed, setAuthed] = useState<boolean>(!!getToken());
@@ -38,7 +38,10 @@ export default function App() {
     <div className="app">
       <a className="sr-only" href="#main-content">Skip to content</a>
       <nav className="nav" aria-label="Primary">
-        <div className="brand">OwnFM</div>
+        <div className="brand">
+          <img src="/ownfm.svg" alt="" width={22} height={22} style={{ display: "inline-block", verticalAlign: "middle" }} />
+          OwnFM
+        </div>
         <NavLink to="/" end>Stations</NavLink>
         <NavLink to="/connections">Connections</NavLink>
         <NavLink to="/stations/new">+ New station</NavLink>
@@ -48,9 +51,20 @@ export default function App() {
           </button>
         )}
         <div className="nav-footer">
-          <div className="muted-2">
+          <ResourceMonitor />
+          <div className="muted-2" style={{ marginTop: 8 }}>
             {openMode ? "Open mode" : "Authenticated"}
           </div>
+          <a
+            href="https://github.com/scohoe/ownfm"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn ghost sm"
+            style={{ width: "100%", justifyContent: "flex-start", marginTop: 8 }}
+          >
+            <img src="/ownfm.svg" alt="" width={16} height={16} style={{ opacity: 0.8 }} />
+            GitHub
+          </a>
         </div>
       </nav>
       <main className="main" id="main-content">

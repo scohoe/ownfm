@@ -16,6 +16,7 @@ import { existsSync } from "node:fs";
 import { config } from "./config.js";
 import { resolve } from "node:path";
 import { z } from "zod";
+import os from "node:os";
 
 export interface AppOptions {
   db?: Db;
@@ -40,6 +41,38 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
   // health
   app.get("/healthz", async () => ({ ok: true, openMode: openMode() }));
 
+  // lightweight resource monitor endpoints
+  function resourceMetrics() {
+    const mem = process.memoryUsage();
+    const load = os.loadavg();
+    const cpus = os.cpus();
+    const stationList = stations.list();
+    return {
+      ok: true,
+      openMode: openMode(),
+      uptimeSec: Math.round(process.uptime()),
+      memory: {
+        rss: mem.rss,
+        heapUsed: mem.heapUsed,
+        heapTotal: mem.heapTotal,
+        external: mem.external,
+      },
+      cpu: {
+        load1: load[0] ?? 0,
+        load5: load[1] ?? 0,
+        load15: load[2] ?? 0,
+        cores: cpus.length || 1,
+      },
+      app: {
+        stations: stationList.length,
+        activeStations: stationList.filter((s: any) => s.active !== false).length,
+        connections: connections.list().length,
+      },
+      timestamp: new Date().toISOString(),
+    };
+  }
+  // endpoints registered after `guard` is declared (see below)
+
   // auth
   app.post("/api/auth/login", async (req, reply) => {
     if (openMode()) {
@@ -57,6 +90,10 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
 
   // protected scope
   const guard = { preHandler: authPreHandler };
+
+  for (const p of ["/api/metrics", "/api/resource-usage", "/api/resources", "/api/status", "/api/resource", "/api/usage", "/api/monitor", "/api/resource-monitor"]) {
+    app.get(p, guard, async () => resourceMetrics());
+  }
 
   // connections
   app.get("/api/connections", guard, async () => connections.list());
@@ -104,7 +141,20 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
   });
 
   // stations
-  app.get("/api/stations", guard, async () => stations.list());
+  app.get("/api/stations", guard, async (req) => {
+    const base = stations.list();
+    const q = (req.query as any) ?? {};
+    const wantRes = String(q.resources ?? q.resource ?? "").toLowerCase();
+    if (!wantRes || wantRes === "0" || wantRes === "false" || wantRes === "no") return base;
+    return Promise.all(base.map(async (s) => {
+      try {
+        const pool = await scheduler.getPool(s);
+        return { ...s, poolSize: pool.length };
+      } catch {
+        return { ...s, poolSize: null };
+      }
+    }));
+  });
   app.get("/api/stations/:id", guard, async (req, reply) => {
     const { id } = req.params as { id: string };
     const s = stations.get(id);
@@ -154,6 +204,23 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     const pool = await scheduler.getPool(s, true);
     const info = scheduler.poolInfo(s, pool);
     return { ...info, sample: pool.slice(0, 10) };
+  });
+  // lightweight station resource usage (GET)
+  app.get("/api/stations/:id/resources", guard, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const s = stations.get(id);
+    if (!s) return reply.code(404).send({ error: "not found" });
+    const pool = await scheduler.getPool(s);
+    const info = scheduler.poolInfo(s, pool);
+    return { stationId: s.id, name: s.name, ...info };
+  });
+  app.get("/api/stations/:id/resource-usage", guard, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const s = stations.get(id);
+    if (!s) return reply.code(404).send({ error: "not found" });
+    const pool = await scheduler.getPool(s);
+    const info = scheduler.poolInfo(s, pool);
+    return { stationId: s.id, name: s.name, ...info };
   });
 
   app.post("/api/stations/preview", guard, async (req, reply) => {
