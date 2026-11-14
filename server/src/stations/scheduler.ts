@@ -1,6 +1,6 @@
 import type { Db } from "../db.js";
 import type { Connector } from "../connectors/types.js";
-import type { Station } from "../connectors/types.js";
+import type { Station, StationRules } from "../connectors/types.js";
 import type { Track } from "../connectors/types.js";
 import { createConnector } from "../connectors/index.js";
 import type { Connection } from "../connectors/types.js";
@@ -45,9 +45,14 @@ export class Scheduler {
   }
 
   private async buildPool(station: Station): Promise<Track[]> {
-    // find connection(s): station rules don't reference connection explicitly in M1;
-    // use all connections, merge pools. For M1 single-connection setups this is fine.
-    const conns = this.connections.list();
+    return this.buildPoolForRules(station.rules);
+  }
+
+  private async buildPoolForRules(rules: StationRules, connectionIds?: string[]): Promise<Track[]> {
+    const allConns = this.connections.list();
+    const conns = connectionIds?.length
+      ? allConns.filter((c) => connectionIds.includes(c.id))
+      : allConns;
     const all: Track[] = [];
     for (const c of conns) {
       let connector: Connector;
@@ -57,7 +62,7 @@ export class Scheduler {
         continue;
       }
       try {
-        const tracks = await connector.resolvePool(station.rules);
+        const tracks = await connector.resolvePool(rules);
         all.push(...tracks);
       } catch (e) {
         console.warn(`[scheduler] connector ${c.id} resolvePool failed:`, (e as Error).message);
@@ -81,6 +86,15 @@ export class Scheduler {
     const tracks = await this.buildPool(station);
     this.pools.set(station.id, { tracks, expires: now + 5 * 60 * 1000 });
     return tracks;
+  }
+
+  async resolveRules(rules: StationRules, connectionIds?: string[]): Promise<Track[]> {
+    return this.buildPoolForRules(rules, connectionIds);
+  }
+
+  previewInfo(rules: StationRules, pool: Track[]): PoolInfo {
+    const fakeStation = { rules } as Station;
+    return this.poolInfo(fakeStation, pool);
   }
 
   invalidatePool(stationId: string): void {

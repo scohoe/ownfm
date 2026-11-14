@@ -94,75 +94,182 @@ export class JellyfinConnector implements Connector {
     return res.Items ?? [];
   }
 
-  async resolvePool(rules: StationRules): Promise<Track[]> {
-    await this.ensureAuth();
-    const pool = new Map<string, { track: Track; weight: number }>();
-    const add = (it: any, w: number) => {
-      const key = `${this.conn.id}:${it.Id}`;
-      const t: Track = {
-        connId: this.conn.id, id: String(it.Id), key,
-        artist: (it.Artists?.[0] ?? it.AlbumArtist ?? "Unknown Artist"),
-        album: it.Album ?? "Unknown Album",
-        title: it.Name ?? "Unknown Title",
-        genre: (it.Genres?.[0] ?? ""),
-        year: it.ProductionYear != null ? Number(it.ProductionYear) : null,
-        durationSec: it.RunTimeTicks ? Math.round(it.RunTimeTicks / 10_000_000) : 0,
-        coverUrl: it.ImageTags?.Primary ? `${this.baseUrl()}/Items/${it.Id}/Images/Primary?maxHeight=300&api_key=${this.token()}` : null,
-        playUrl: `${this.baseUrl()}/Audio/${it.Id}/stream?static=true&api_key=${this.token()}`,
-        playCount: 0, rating: null, weight: 0,
-      };
-      const ex = pool.get(key);
-      if (ex) ex.weight += w;
-      else { t.weight = w; pool.set(key, { track: t, weight: w }); }
+  private toTrack(it: any): Track {
+    const userData = it.UserData ?? {};
+    return {
+      connId: this.conn.id, id: String(it.Id), key: `${this.conn.id}:${it.Id}`,
+      artist: (it.Artists?.[0] ?? it.AlbumArtist ?? "Unknown Artist"),
+      album: it.Album ?? "Unknown Album",
+      title: it.Name ?? "Unknown Title",
+      genre: (it.Genres?.[0] ?? ""),
+      year: it.ProductionYear != null ? Number(it.ProductionYear) : null,
+      durationSec: it.RunTimeTicks ? Math.round(it.RunTimeTicks / 10_000_000) : 0,
+      coverUrl: it.ImageTags?.Primary ? `${this.baseUrl()}/Items/${it.Id}/Images/Primary?maxHeight=300&api_key=${this.token()}` : null,
+      playUrl: `${this.baseUrl()}/Audio/${it.Id}/stream?static=true&api_key=${this.token()}`,
+      playCount: Number(userData.PlayCount ?? it.PlayCount ?? 0),
+      rating: it.CommunityRating != null ? Number(it.CommunityRating) : (it.UserData?.Rating != null ? Number(it.UserData.Rating) : null),
+      bitrate: it.MediaSources?.[0]?.Bitrate != null ? Number(it.MediaSources[0].Bitrate) : (it.Bitrate != null ? Number(it.Bitrate) : null),
+      format: it.MediaSources?.[0]?.Container ?? it.Container ?? null,
+      favorite: !!userData.IsFavorite,
+      addedAt: it.DateCreated ?? null,
+      lastPlayedAt: userData.LastPlayedDate ?? null,
+      weight: 0,
     };
+  }
 
-    for (const rule of rules.include) {
-      const w = rule.weight > 0 ? rule.weight : 1;
-      let items: any[] = [];
-      try {
-        switch (rule.type) {
-          case "genre":
-            items = await this.fetchItems({ Genres: rule.value, Limit: 500 });
-            break;
-          case "artist":
-            items = await this.fetchItems({ Artists: rule.value, Limit: 500 });
-            break;
-          case "decade": {
-            const d = Number(rule.value);
-            if (Number.isFinite(d)) items = await this.fetchItems({ MinYear: d, MaxYear: d + 9, Limit: 500 });
-            break;
-          }
-          case "playlist": {
-            const pl = await this.request(`/Playlists/${rule.value}/Items?userId=${await this.getUserId()}`);
-            items = pl.Items ?? [];
-            break;
-          }
-          case "all":
-            items = await this.fetchItems({ Limit: 500 });
-            break;
+  private rangeBounds(rule: any): { min?: number; max?: number } {
+    let min = rule.min ?? undefined;
+    let max = rule.max ?? undefined;
+    if (min == null && max == null) {
+      const v = String(rule.value ?? "").trim();
+      if (v && (v.includes("-") || v.includes(".."))) {
+        const parts = v.split(/-|\.\./).map((x) => x.trim()).filter(Boolean);
+        if (parts.length >= 1 && Number.isFinite(Number(parts[0]))) min = Number(parts[0]);
+        if (parts.length >= 2 && Number.isFinite(Number(parts[1]))) max = Number(parts[1]);
+      } else if (/^>=/.test(v)) {
+        const n = Number(v.replace(/^>=/, "").trim());
+        if (Number.isFinite(n)) min = n;
+      } else if (/^<=/.test(v)) {
+        const n = Number(v.replace(/^<=/, "").trim());
+        if (Number.isFinite(n)) max = n;
+      } else if (/^>/.test(v)) {
+        const n = Number(v.replace(/^>/, "").trim());
+        if (Number.isFinite(n)) min = n + 1;
+      } else if (/^</.test(v)) {
+        const n = Number(v.replace(/^</, "").trim());
+        if (Number.isFinite(n)) max = n - 1;
+      } else if (v && v !== "*") {
+        const n = Number(v);
+        if (Number.isFinite(n)) { min = n; max = n; }
+      }
+    }
+    return { min, max };
+  }
+
+  private inRange(val: number | null | undefined, rule: any): boolean {
+    if (val == null) return false;
+    const { min, max } = this.rangeBounds(rule);
+    if (min != null && val < min) return false;
+    if (max != null && val > max) return false;
+    return true;
+  }
+
+  private withinDays(dateStr: string | null | undefined, days: number): boolean {
+    if (!dateStr) return false;
+    const d = new Date(dateStr).getTime();
+    if (!Number.isFinite(d)) return false;
+    const cutoff = Date.now() - days * 86400000;
+    return d >= cutoff;
+  }
+
+  async resolveRule(rule: any): Promise<Track[]> {
+    await this.ensureAuth();
+    const w = rule.weight > 0 ? rule.weight : 1;
+    let items: any[] = [];
+    try {
+      switch (rule.type) {
+        case "genre":
+          items = await this.fetchItems({ Genres: rule.value, Limit: 500 });
+          break;
+        case "artist":
+          items = await this.fetchItems({ Artists: rule.value, Limit: 500 });
+          break;
+        case "decade": {
+          const d = Number(rule.value);
+          if (Number.isFinite(d)) items = await this.fetchItems({ MinYear: d, MaxYear: d + 9, Limit: 500 });
+          break;
         }
-      } catch (e) { console.warn(`[jellyfin] rule ${rule.type}:${rule.value} failed:`, (e as Error).message); }
-      for (const it of items) add(it, w);
+        case "playlist": {
+          const pl = await this.request(`/Playlists/${rule.value}/Items?userId=${await this.getUserId()}`);
+          items = pl.Items ?? [];
+          break;
+        }
+        case "album":
+        case "track":
+        case "year":
+        case "yearRange":
+        case "bitrate":
+        case "format":
+        case "rating":
+        case "playCount":
+        case "favorites":
+        case "recentlyAdded":
+        case "recentlyPlayed":
+          items = await this.fetchItems({ Limit: 500 });
+          break;
+        case "all":
+          items = await this.fetchItems({ Limit: 500 });
+          break;
+      }
+    } catch (e) {
+      console.warn(`[jellyfin] rule ${rule.type}:${rule.value} failed:`, (e as Error).message);
     }
 
-    // excludes
-    const excluded = new Set<string>();
-    for (const rule of rules.exclude) {
-      let items: any[] = [];
-      try {
-        switch (rule.type) {
-          case "genre": items = await this.fetchItems({ Genres: rule.value, Limit: 500 }); break;
-          case "artist": items = await this.fetchItems({ Artists: rule.value, Limit: 500 }); break;
-          case "decade": { const d = Number(rule.value); if (Number.isFinite(d)) items = await this.fetchItems({ MinYear: d, MaxYear: d + 9, Limit: 500 }); break; }
-          case "playlist": { const pl = await this.request(`/Playlists/${rule.value}/Items?userId=${await this.getUserId()}`); items = pl.Items ?? []; break; }
-          case "all": items = await this.fetchItems({ Limit: 500 }); break;
-        }
-      } catch {}
-      for (const it of items) excluded.add(`${this.conn.id}:${it.Id}`);
-    }
-    for (const k of excluded) pool.delete(k);
+    let tracks = items.map((it) => this.toTrack(it));
 
-    return [...pool.values()].map((v) => { v.track.weight = v.weight; return v.track; });
+    switch (rule.type) {
+      case "album":
+        tracks = tracks.filter((t) => {
+          const v = String(rule.value ?? "").trim();
+          if (!v || v === "*") return true;
+          return t.album.toLowerCase().includes(v.toLowerCase());
+        });
+        break;
+      case "track":
+        tracks = tracks.filter((t) => {
+          const v = String(rule.value ?? "").trim();
+          if (!v || v === "*") return true;
+          return t.title.toLowerCase().includes(v.toLowerCase()) || t.id === v;
+        });
+        break;
+      case "year":
+        tracks = tracks.filter((t) => String(t.year) === String(rule.value).trim());
+        break;
+      case "yearRange":
+        tracks = tracks.filter((t) => this.inRange(t.year, rule));
+        break;
+      case "bitrate":
+        tracks = tracks.filter((t) => this.inRange(t.bitrate, rule));
+        break;
+      case "format":
+        tracks = tracks.filter((t) => {
+          const v = String(rule.value ?? "").trim().toLowerCase();
+          if (!v || v === "*") return true;
+          return String(t.format ?? "").toLowerCase().includes(v);
+        });
+        break;
+      case "rating":
+        tracks = tracks.filter((t) => this.inRange(t.rating ?? 0, rule));
+        break;
+      case "playCount":
+        tracks = tracks.filter((t) => this.inRange(t.playCount, rule));
+        break;
+      case "favorites":
+        tracks = tracks.filter((t) => {
+          const v = String(rule.value ?? "").trim().toLowerCase();
+          if (v === "false" || v === "0" || rule.op === "not") return !t.favorite;
+          return !!t.favorite;
+        });
+        break;
+      case "recentlyAdded": {
+        const days = rule.days ?? (Number(rule.value) > 0 ? Number(rule.value) : 30);
+        tracks = tracks.filter((t) => this.withinDays(t.addedAt, days));
+        break;
+      }
+      case "recentlyPlayed": {
+        const days = rule.days ?? (Number(rule.value) > 0 ? Number(rule.value) : 30);
+        tracks = tracks.filter((t) => this.withinDays(t.lastPlayedAt, days));
+        break;
+      }
+    }
+
+    for (const t of tracks) t.weight = w;
+    return tracks;
+  }
+
+  async resolvePool(rules: StationRules): Promise<Track[]> {
+    const { resolvePoolForConnector } = await import("../stations/ruleResolver.js");
+    return resolvePoolForConnector(this as any, rules);
   }
 
   streamUrl(track: Track): string { return track.playUrl; }

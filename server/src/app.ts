@@ -8,7 +8,7 @@ import { createConnector } from "./connectors/index.js";
 import type { Connection } from "./connectors/types.js";
 import { authPreHandler, issueToken, openMode } from "./auth.js";
 import { CreateConnectionSchema, PatchConnectionSchema } from "./stations/schema.js";
-import { CreateStationSchema, PatchStationSchema } from "./stations/schema.js";
+import { CreateStationSchema, PatchStationSchema, parseRules as parseStationRules } from "./stations/schema.js";
 import { BroadcastService, isBroadcast, slugify } from "./broadcast/service.js";
 import { registerRest } from "./rest/routes.js";
 import fastifyStatic from "@fastify/static";
@@ -114,7 +114,7 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
   app.post("/api/stations", guard, async (req, reply) => {
     const parsed = CreateStationSchema.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
-    const s = stations.create({ ...parsed.data, artwork: parsed.data.artwork ?? null });
+    const s = stations.create({ ...parsed.data, rules: parseStationRules(parsed.data.rules), artwork: parsed.data.artwork ?? null });
     if (isBroadcast(s)) {
       broadcast.regenerate(s).catch((e) => console.warn("[broadcast] regenerate failed:", e));
     }
@@ -124,8 +124,10 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     const { id } = req.params as { id: string };
     const parsed = PatchStationSchema.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
+    const patchData = { ...parsed.data };
+    if (patchData.rules) patchData.rules = parseStationRules(patchData.rules);
     scheduler.invalidatePool(id);
-    const updated = stations.patch(id, parsed.data);
+    const updated = stations.patch(id, patchData);
     if (!updated) return reply.code(404).send({ error: "not found" });
     if (isBroadcast(updated)) {
       broadcast.regenerate(updated).catch((e) => console.warn("[broadcast] regenerate failed:", e));
@@ -151,7 +153,56 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     if (!s) return reply.code(404).send({ error: "not found" });
     const pool = await scheduler.getPool(s, true);
     const info = scheduler.poolInfo(s, pool);
-    return { ...info, sample: pool.slice(0, 5) };
+    return { ...info, sample: pool.slice(0, 10) };
+  });
+
+  app.post("/api/stations/preview", guard, async (req, reply) => {
+    const body = z.object({
+      rules: z.any(),
+      connectionId: z.string().optional(),
+      connectionIds: z.array(z.string()).optional(),
+    }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: body.error.flatten() });
+    let rules;
+    try { rules = parseStationRules(body.data.rules); }
+    catch (e: any) { return reply.code(400).send({ error: e?.message || "invalid rules" }); }
+    const ids = body.data.connectionIds ?? (body.data.connectionId ? [body.data.connectionId] : undefined);
+    const pool = await scheduler.resolveRules(rules, ids);
+    const info = scheduler.previewInfo(rules, pool);
+    return { ...info, sample: pool.slice(0, 10) };
+  });
+  app.get("/api/stations/presets", guard, async () => {
+    const { STATION_PRESETS } = await import("./stations/presets.js");
+    return STATION_PRESETS;
+  });
+  app.get("/api/presets", guard, async () => {
+    const { STATION_PRESETS } = await import("./stations/presets.js");
+    return STATION_PRESETS;
+  });
+
+  app.post("/api/stations/from-preset", guard, async (req, reply) => {
+    const body = z.object({
+      presetId: z.string().min(1),
+      name: z.string().min(1).max(120).optional(),
+      mode: z.enum(["broadcast", "personal", "both"]).optional(),
+      description: z.string().max(500).optional(),
+    }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: body.error.flatten() });
+    const { getPreset } = await import("./stations/presets.js");
+    const preset = getPreset(body.data.presetId);
+    if (!preset) return reply.code(404).send({ error: "preset not found" });
+    const s = stations.create({
+      name: body.data.name ?? preset.name,
+      mode: body.data.mode ?? "both",
+      description: body.data.description ?? preset.description,
+      artwork: null,
+      rules: parseStationRules(preset.rules),
+      active: true,
+    });
+    if (isBroadcast(s)) {
+      broadcast.regenerate(s).catch((e) => console.warn("[broadcast] regenerate failed:", e));
+    }
+    return reply.code(201).send(s);
   });
 
   app.get("/api/stations/:id/personal", guard, async (req, reply) => {

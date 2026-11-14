@@ -27,18 +27,44 @@ data class Track(
     val durationSec: Int = 0,
     val coverUrl: String? = null,
     val playUrl: String,
+    val playCount: Int = 0,
+    val rating: Double? = null,
+    val bitrate: Int? = null,
+    val format: String? = null,
+    val favorite: Boolean = false,
+    val addedAt: String? = null,
+    val lastPlayedAt: String? = null,
     val weight: Double = 1.0,
 )
 
 data class RuleSpec(
-    val type: String, // genre | artist | decade | playlist | all
-    val value: String,
+    val type: String,
+    val value: String = "*",
     val weight: Double = 1.0,
+    val min: Double? = null,
+    val max: Double? = null,
+    val op: String? = null,
+    val limit: Int? = null,
+    val cap: Int? = null,
+    val days: Int? = null,
+)
+
+data class RuleGroup(
+    val id: String? = null,
+    val mode: String = "or",
+    val rules: List<RuleSpec> = emptyList(),
+    val weight: Double? = null,
+    val limit: Int? = null,
+    val cap: Int? = null,
 )
 
 data class StationRules(
-    val include: List<RuleSpec>,
+    val include: List<RuleSpec> = emptyList(),
     val exclude: List<RuleSpec> = emptyList(),
+    val groups: List<RuleGroup>? = null,
+    val groupCombine: String? = null,
+    val includeMode: String? = null,
+    val combine: String? = null,
     val artistSeparation: Int = 3,
     val noRepeatHours: Int = 6,
     val crossfadeSec: Int = 2,

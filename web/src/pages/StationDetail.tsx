@@ -9,6 +9,7 @@ export default function StationDetail() {
   const { id } = useParams();
   const [station, setStation] = useState<Station | null>(null);
   const [info, setInfo] = useState<any>(null);
+  const [samples, setSamples] = useState<Track[]>([]);
   const [tracks, setTracks] = useState<Track[]>([]);
   const [idx, setIdx] = useState(0);
   const [streamUrl, setStreamUrl] = useState<string | null>(null);
@@ -28,6 +29,7 @@ export default function StationDetail() {
         setStation(s);
         const r = await api<any>(`/api/stations/${id}/resolve`, { method: "POST", body: "{}" });
         setInfo(r);
+        setSamples(r.sample || []);
         if (s.mode === "broadcast" || s.mode === "both") {
           const st = await api<{ url: string; liveUrl?: string }>(`/api/stations/${id}/stream`);
           setStreamUrl(st.liveUrl || st.url);
@@ -86,6 +88,14 @@ export default function StationDetail() {
           <strong>Pool:</strong> {info.poolSize} tracks · {info.tracksPerHour?.toFixed(1)} tracks/hr ·
           no-repeat cap {info.noRepeatCap}h
           {info.warning && <div className="warn">{info.warning}</div>}
+           {samples.length > 0 && (
+             <div style={{ marginTop: 8 }}>
+               <div className="muted">Sample tracks:</div>
+               <ul className="queue">
+                 {samples.map((t: any) => <li key={t.key}>{t.title} — {t.artist}</li>)}
+               </ul>
+             </div>
+           )}
         </div>
       )}
 

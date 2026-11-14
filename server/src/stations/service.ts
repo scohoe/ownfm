@@ -1,7 +1,7 @@
 import type { Db } from "../db.js";
 import type { Station, StationRules } from "../connectors/types.js";
 import { newId } from "../config.js";
-import { StationRulesSchema } from "./schema.js";
+import { parseRules as parseStationRules } from "./schema.js";
 
 interface StationRow {
   id: string;
@@ -23,7 +23,7 @@ function rowToStation(r: StationRow): Station {
     mode: r.mode as Station["mode"],
     description: r.description,
     artwork: r.artwork,
-    rules: StationRulesSchema.parse(JSON.parse(r.rules_json)) as StationRules,
+    rules: parseStationRules(JSON.parse(r.rules_json)),
     active: r.active === 1,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
