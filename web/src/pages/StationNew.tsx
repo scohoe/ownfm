@@ -81,6 +81,7 @@ export default function StationNew({ edit = false }: { edit?: boolean }) {
   const [activePreset, setActivePreset] = useState<string | null>(null);
   const [expandedCats, setExpandedCats] = useState<Record<string, boolean>>({ Essentials: true });
   const [genresExpanded, setGenresExpanded] = useState(false);
+  const [presetQuery, setPresetQuery] = useState("");
   function toggleCat(cat: string) {
     setExpandedCats((prev) => ({ ...prev, [cat]: !prev[cat] }));
   }
@@ -372,15 +373,33 @@ export default function StationNew({ edit = false }: { edit?: boolean }) {
             <h3 style={{ margin: 0 }}>Start from a preset</h3>
             <span className="muted-2">{presets.length} available</span>
           </div>
+          <input
+            type="search"
+            placeholder="Search presets…"
+            value={presetQuery}
+            onChange={(e) => setPresetQuery(e.target.value)}
+            aria-label="Search presets"
+            style={{ marginTop: 8 }}
+          />
           {(() => {
+            const q = presetQuery.trim().toLowerCase();
+            const filteredPresets = q
+              ? presets.filter((p) =>
+                  (p.name || "").toLowerCase().includes(q) ||
+                  (p.description || "").toLowerCase().includes(q) ||
+                  (p.category || "").toLowerCase().includes(q))
+              : presets;
             const groups: Record<string, any[]> = {};
-            presets.forEach((p) => {
+            filteredPresets.forEach((p) => {
               const cat = p.category || "General";
               (groups[cat] ||= []).push(p);
             });
             const cats = Object.keys(groups).sort();
+            if (filteredPresets.length === 0) {
+              return <div className="muted" style={{ marginTop: 8 }}>No presets match "{presetQuery}".</div>;
+            }
             return cats.map((cat) => {
-              const open = !!expandedCats[cat];
+              const open = q ? true : !!expandedCats[cat];
               return (
                 <div key={cat} style={{ marginTop: 10 }}>
                   <button
@@ -440,7 +459,9 @@ export default function StationNew({ edit = false }: { edit?: boolean }) {
             <>
               <p className="muted" style={{ marginTop: 8 }}>One-click stations built from each genre in your connected library.</p>
               <div className="preset-grid">
-                {genres.map((g) => (
+                {genres
+                    .filter((g) => !presetQuery.trim() || g.toLowerCase().includes(presetQuery.trim().toLowerCase()))
+                    .map((g) => (
                   <div
                     key={g}
                     className="preset-card preset-card-sm"
