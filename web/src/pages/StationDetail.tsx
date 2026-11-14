@@ -52,7 +52,7 @@ export default function StationDetail() {
         secs.push("pool");
         // load saved order
         try {
-          const saved = JSON.parse(localStorage.getItem(`ownfm:stationDetail:order:${id}`) || "[]");
+          const saved = JSON.parse(localStorage.getItem(`ownfm:stationDetail:order:v2:${id}`) || "[]");
           if (Array.isArray(saved) && saved.length) {
             const filtered = saved.filter((x: string) => secs.includes(x as SectionId));
             const missing = secs.filter((x) => !filtered.includes(x));
@@ -70,7 +70,7 @@ export default function StationDetail() {
 
   useEffect(() => {
     if (sectionOrder.length && id) {
-      localStorage.setItem(`ownfm:stationDetail:order:${id}`, JSON.stringify(sectionOrder));
+      localStorage.setItem(`ownfm:stationDetail:order:v2:${id}`, JSON.stringify(sectionOrder));
     }
   }, [sectionOrder, id]);
 
