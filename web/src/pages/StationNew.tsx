@@ -339,30 +339,80 @@ export default function StationNew({ edit = false }: { edit?: boolean }) {
             <h3 style={{ margin: 0 }}>Start from a preset</h3>
             <span className="muted-2">{presets.length} available</span>
           </div>
-          <div className="preset-grid">
-            {presets.map((p) => (
-              <div
-                key={p.id}
-                className="preset-card"
-                onClick={() => loadPreset(p.id)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => { if (e.key === "Enter") loadPreset(p.id); }}
-                style={activePreset === p.id ? { borderColor: "var(--accent)", background: "var(--accent-soft)" } : undefined}
-              >
-                <h4>{p.name}</h4>
-                <div className="desc">{p.description || "No description"}</div>
-                <div className="muted-2" style={{ marginTop: 6 }}>
-                  {(p.rules?.include?.length ?? 0)} include · {(p.rules?.exclude?.length ?? 0)} exclude
+          {(() => {
+            const groups: Record<string, any[]> = {};
+            presets.forEach((p) => {
+              const cat = p.category || "General";
+              (groups[cat] ||= []).push(p);
+            });
+            const cats = Object.keys(groups).sort();
+            return cats.map((cat) => (
+              <div key={cat} style={{ marginTop: 12 }}>
+                <div className="muted-2" style={{ marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.06em" }}>{cat}</div>
+                <div className="preset-grid">
+                  {groups[cat].map((p) => (
+                    <div
+                      key={p.id}
+                      className="preset-card"
+                      onClick={() => loadPreset(p.id)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => { if (e.key === "Enter") loadPreset(p.id); }}
+                      style={activePreset === p.id ? { borderColor: "var(--accent)", background: "var(--accent-soft)" } : undefined}
+                    >
+                      <h4>{p.name}</h4>
+                      <div className="desc">{p.description || "No description"}</div>
+                      <div className="muted-2" style={{ marginTop: 6 }}>
+                        {(p.rules?.include?.length ?? 0)} include · {(p.rules?.exclude?.length ?? 0)} exclude
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
-            ))}
-          </div>
+            ));
+          })()}
           {currentPreset && (
             <div className="info" style={{ marginTop: 8 }}>
               Loaded "{currentPreset.name}" — tweak rules below, then create.
             </div>
           )}
+        </div>
+      )}
+
+      {/* Dynamic genre presets from selected connection */}
+      {!edit && genres.length > 0 && (
+        <div className="card">
+          <div className="between">
+            <h3 style={{ margin: 0 }}>From your library</h3>
+            <span className="muted-2">{genres.length} genres</span>
+          </div>
+          <p className="muted" style={{ marginTop: 4 }}>One-click stations built from each genre in your connected library.</p>
+          <div className="preset-grid">
+            {genres.map((g) => (
+              <div
+                key={g}
+                className="preset-card"
+                onClick={() => {
+                  setIncludes([{ type: "genre", value: g, weight: 1 }]);
+                  setExcludes([]);
+                  setIncludeMode("or");
+                  setActivePreset(null);
+                  toast.push(`Loaded genre "${g}"`, "success");
+                }}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => { if (e.key === "Enter") {
+                  setIncludes([{ type: "genre", value: g, weight: 1 }]);
+                  setExcludes([]);
+                  setIncludeMode("or");
+                  setActivePreset(null);
+                }}}
+              >
+                <h4>{g}</h4>
+                <div className="desc">All tracks tagged {g}.</div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
