@@ -134,6 +134,10 @@ export default function Connections() {
 
       {err && <div className="error">{err}</div>}
 
+      <div className="info" style={{ marginBottom: 12 }}>
+        <strong>Tip:</strong> The OwnFM server must reach your media server. Use the host's LAN IP or <code>host.docker.internal</code>, not <code>localhost</code>. Use <em>Test</em> to verify, then <em>Load library</em> to browse genres/playlists.
+      </div>
+
       {showForm && (
         <div className="card">
           <h3 style={{ marginTop: 0 }}>Add media server</h3>

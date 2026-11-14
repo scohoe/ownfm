@@ -131,6 +131,9 @@ export default function StationDetail() {
             <span className="muted">·</span>
             <span>no-repeat cap {info.noRepeatCap}h</span>
           </div>
+          <div className="muted-2" style={{ marginTop: 4 }}>
+            Pool size = tracks matching your rules. Tracks/hr estimates playback rate. No-repeat cap is the max window the pool can support without repeats.
+          </div>
           {info.warning && <div className="warn" style={{ marginTop: 8 }}>{info.warning}</div>}
           {info.poolSize === 0 && <div className="warn" style={{ marginTop: 8 }}>Pool is empty — broaden your rules in the editor.</div>}
           {samples.length > 0 && (

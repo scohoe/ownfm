@@ -303,6 +303,11 @@ export default function StationNew({ edit = false }: { edit?: boolean }) {
         <span className="muted-2">{list.length} rule{list.length === 1 ? "" : "s"}</span>
       </div>
       {list.length === 0 && <div className="muted" style={{ marginTop: 8 }}>No rules yet.</div>}
+      {list.length > 0 && (
+        <div className="muted-2" style={{ marginTop: 4, marginBottom: 4 }}>
+          Columns: rule type · value · weight (pick likelihood) · cap (max tracks from this rule). Drag ☰ to reorder.
+        </div>
+      )}
       {list.map((r, i) => {
         const missing = !NO_VALUE.includes(r.type) && !(r.value || "").trim();
         return (
@@ -523,12 +528,12 @@ export default function StationNew({ edit = false }: { edit?: boolean }) {
               <label>
                 Artist separation (tracks)
                 <input type="number" min="0" max="20" value={artistSep} onChange={(e) => setArtistSep(Number(e.target.value))} />
-                <span className="hint">Minimum tracks between same artist.</span>
+                <span className="hint">Minimum tracks between same artist. Higher = less repetition of an artist.</span>
               </label>
               <label>
                 No-repeat window (hours)
                 <input type="number" min="0" max="168" value={noRepeat} onChange={(e) => setNoRepeat(Number(e.target.value))} />
-                <span className="hint">Tracks won't repeat within this window.</span>
+                <span className="hint">A track won't repeat within this many hours. Auto-capped by pool size.</span>
               </label>
               <label>
                 Crossfade (sec)

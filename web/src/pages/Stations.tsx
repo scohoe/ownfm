@@ -99,8 +99,9 @@ export default function Stations() {
       {err && <div className="error">{err}</div>}
 
       {stations.length > 0 && (
-        <div className="toolbar">
-          <input
+        <>
+          <div className="toolbar">
+            <input
             type="search"
             placeholder="Search stations…"
             value={query}
@@ -123,6 +124,10 @@ export default function Stations() {
           </button>
           <span className="muted-2">{filtered.length} of {stations.length}</span>
         </div>
+        <div className="muted-2" style={{ marginTop: -4 }}>
+          Search by name/description/mode. Filter by playback mode. Sort by name, mode, or rule count. Use the sort selector + arrow to change direction.
+        </div>
+        </>
       )}
 
       {stations.length === 0 ? (
