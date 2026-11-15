@@ -1,6 +1,6 @@
 # server/
 
-OwnFM backend (land from **M1**): TypeScript/Node (Fastify), SQLite.
+OwnFM backend (landed in **M1**): TypeScript/Node (Fastify), SQLite.
 
 Responsibilities:
 
@@ -10,3 +10,33 @@ Responsibilities:
 
 The scheduler reads live through connectors — no media copying; newly added
 library tracks are immediately available.
+
+## Dev
+
+```bash
+cd server
+npm install
+npm run typecheck   # tsc --noEmit
+npm test            # vitest
+npm run dev         # tsx watch src/index.ts
+npm run build       # tsc
+```
+
+## Key files
+
+- `src/index.ts` — entrypoint
+- `src/app.ts` — Fastify app factory (`buildApp`)
+- `src/config.ts` — env config
+- `src/db.ts` — SQLite schema
+- `src/auth.ts` — auth (open mode vs JWT)
+- `src/connectors/*` — media-server connectors
+- `src/stations/*` — service, schema, scheduler, presets, rule resolver
+- `src/broadcast/*` — broadcast service (playlists, Liquidsoap config)
+- `src/connections/*` — connection service
+- `src/rest/routes.ts` — OpenSubsonic subset
+
+## Docs
+
+- API: [docs/api.md](../docs/api.md)
+- Schema: [docs/schema.md](../docs/schema.md)
+- Setup: [docs/testing-working-model.md](../docs/testing-working-model.md)
