@@ -206,3 +206,8 @@ See `server/src/db.ts` for the exact schema.
   handled identically (normalize on parse).
 - The standalone scheduler reimplements `Scheduler.next()` semantics (no-repeat window,
   artist separation, weighted pick, relaxations) using the same `StationRules`.
+- The Android `Station` model (see `android/.../data/Models.kt`) is currently a subset
+  of the server `Station` (id, name, mode, description, rules, active); createdAt/
+  updatedAt/artwork are not yet consumed by the app. Extend when needed.
+- Android models include `weight` on `Track` and `cap`/`limit` aliases on rule types,
+  matching the server.

@@ -48,6 +48,13 @@ decades, custom mixes with weights — then runs them 24/7 in two modes:
   and standalone mode (logs in directly to media servers, runs the scheduler on device).
 - **OpenSubsonic subset** at `/rest/*` so stations show up in Feishin/Ultrasonic/Amperfy.
 - **M3U export** for registering broadcasts in Plex/Jellyfin as internet radio.
+- **Web UI extras**: reorderable/persisted station-detail sections, collapsible preset
+  gallery with real-time search/filter/sort, resource & status monitor page, animated
+  brand identity, GitHub link.
+- **Android connected mode**: station browsing, personal/broadcast playback, Google Cast
+  (Cast SDK) with expanded controls.
+- **Resource monitoring**: `/api/metrics` (+ aliases) exposing uptime, CPU, memory,
+  station/connection counts; web Resources page polls every 10s.
 - **Pool-size guardrail**: warns and auto-caps no-repeat windows when a pool is too small.
 - **No media copying**: scheduler reads live through connectors; new tracks appear immediately.
 - **Top-of-hour idents / AI DJ**: reserved hooks, off by default (design for, don't build).
@@ -167,6 +174,25 @@ See [docs/m3u-tuner.md](docs/m3u-tuner.md):
 | `docs/` | schemas, API docs, setup guide | ongoing |
 | `docker-compose.yml` | Top-level stack | M0 |
 
+## Application surfaces
+
+### Web player (`web/`)
+Pages: Login, Stations (list + search/filter/sort), Station new/edit (preset gallery
+with real-time search, rule builder with AND/OR groups, weights, caps, live pool
+preview), Station detail (reorderable/persisted sections, broadcast + personal
+players, pool health, sample tracks, refresh), Connections (setup + test + library
+meta), Resources (status & resource monitor).
+
+### Android (`android/`)
+- Connected mode: server URL + login, station list, playback, Google Cast with
+  expanded controls, persisted prefs.
+- Standalone mode (in progress): direct media-server login, on-device scheduler,
+  personal playback, TV/Leanback focus UI.
+
+### Resource monitoring
+- `GET /api/metrics` (and aliases) → uptime, CPU load, memory, station/connection counts.
+- Web `/resources` page polls every 10s and shows per-station pool sizes.
+
 ## Development
 
 ### Server
@@ -255,8 +281,9 @@ Full reference: [docs/api.md](docs/api.md). Quick summary:
 | M4 Jellyfin + Plex connectors | ✅ | |
 | M5 OpenSubsonic + M3U tuner | ✅ | |
 | M6 Android scaffold | ✅ | builds green |
+| M6b Android connected mode | ✅ | connected-mode UI, playback, Google Cast |
+| M6b Android standalone mode | ⏳ | direct media-server login + on-device scheduler (pending) |
 | M7 Emby/dayparting/ICY/idents | ⏳ | not started |
-| M6b Android features | ⏳ | not started |
 
 ## Troubleshooting
 

@@ -23,8 +23,9 @@ Owner: scohoe · License proprietary (GPL-3.0 if published).
 | M4 Jellyfin + Plex connectors | ✅ | |
 | M5 OpenSubsonic + M3U tuner | ✅ | |
 | M6 Android scaffold | ✅ | builds green |
+| M6b Android connected mode | ✅ | UI, playback, Google Cast (commit 30cb1c6) |
+| M6b Android standalone mode | ⏳ | direct media-server login + on-device scheduler (pending) |
 | M7 Emby/dayparting/ICY/idents | ⏳ | not started |
-| M6b Android features | ⏳ | not started |
 
 ## 3. What was done this session
 
@@ -149,12 +150,18 @@ Android: open `android/` in Android Studio; `gradlew assembleDebug`
 
 ## 11. Next work
 
-### ✅ Resolved this session
-- Liquidsoap silent output fixed (mksafe). Broadcast audio verified on both
-  local Navidrome and remote media server (-13 / -9 dB). M2 complete.
-- Station building UX implemented (`feat(stations)`): expanded rule types, AND/OR
-  groups, weights/caps, live pool preview, presets, drag-and-drop ordering,
-  empty-pool warnings; web editor + API + tests; Android models synced.
+### ✅ Resolved this session (UI/UX + Android connected mode)
+- UI/UX usability & design pass landed: design system, station editor, StationDetail
+  with reorderable/persisted sections + broadcast/personal players, Stations list with
+  search/filter/sort, Connections improvements, accessibility hints.
+- Expanded station presets: radio styles + dynamic genre presets, collapsible
+  sections, real-time search filtering.
+- Branding: OwnFM logo (ownfm.svg), animated brand icon, GitHub link, sidebar.
+- Resource & status monitor: dedicated `/resources` page (CPU, memory, uptime,
+  per-station pool sizes) polling `/api/metrics`.
+- Android M6b connected mode landed: station browsing, personal/broadcast playback,
+  Google Cast (Cast SDK) with expanded controls, Prefs persistence.
+- Station name auto-fills when selecting a preset or genre.
 
 ### Immediate (next focus): UI/UX usability & design pass
 Focus: usability, design, and overall look/feel of stations and UI. Station
@@ -180,7 +187,11 @@ building features are implemented; now polish the experience. Priorities:
 - Tests: connector fixtures + scheduler dayparting
 
 ### Android M6b
-- Standalone mode, scheduler, Media3, connected mode, TV UX, station CRUD UI.
+- ✅ Connected mode: station browsing, playback, Google Cast (expanded controls).
+- ⏳ Standalone mode: direct media-server login (Subsonic/Jellyfin; Plex OAuth next),
+  on-device scheduler (shared StationRules), Media3/ExoPlayer personal playback,
+  gapless background service, notification controls, artwork caching, bitrate caps,
+  TV/Leanback UX, station CRUD UI.
 
 ### Suggested next agent order
 1. UI/UX usability & design pass (web first): polish stations, editor, detail,
