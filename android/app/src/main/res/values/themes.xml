@@ -1,3 +1,9 @@
 <resources>
-    <style name="Theme.OwnFM" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.OwnFM" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="colorPrimary">#1976D2</item>
+        <item name="colorPrimaryDark">#1565C0</item>
+        <item name="colorAccent">#42A5F5</item>
+        <item name="android:colorBackground">#FFFFFF</item>
+        <item name="android:windowBackground">#FFFFFF</item>
+    </style>
 </resources>

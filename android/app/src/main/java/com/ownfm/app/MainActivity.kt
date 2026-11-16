@@ -137,7 +137,8 @@ suspend fun playStation(context: Context, vm: OwnFmViewModel, station: com.ownfm
 fun CastButton(context: Context) {
     AndroidView(
         factory = {
-            val btn = MediaRouteButton(context)
+            val themed = android.view.ContextThemeWrapper(context, androidx.appcompat.R.style.Theme_AppCompat)
+            val btn = MediaRouteButton(themed)
             CastButtonFactory.setUpMediaRouteButton(context, btn)
             btn
         },
