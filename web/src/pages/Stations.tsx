@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useToast } from "../toast";
 
-interface Station { id: string; name: string; mode: string; description: string; active: boolean; rules: any; poolSize?: number | null; createdAt?: string; updatedAt?: string }
+interface Station { id: string; name: string; mode: string; description: string; active: boolean; rules: any; createdAt?: string; updatedAt?: string }
 
 type SortKey = "name" | "mode" | "rules";
 type FilterMode = "all" | "broadcast" | "personal" | "both";
@@ -21,7 +21,7 @@ export default function Stations() {
   async function load() {
     setLoading(true);
     try {
-      setStations(await api<Station[]>("/api/stations?resources=1"));
+      setStations(await api<Station[]>("/api/stations"));
     } catch (e: any) { setErr(e.message); }
     finally { setLoading(false); }
   }
@@ -154,19 +154,8 @@ export default function Stations() {
               <div className="desc">{s.description || "No description"}</div>
               <div className="meta-row">
                 <span className="badge muted">{s.rules?.include?.length ?? 0} rules</span>
-                {s.poolSize != null && (
-                  <span className={`badge ${s.poolSize === 0 ? "danger" : s.poolSize < 20 ? "warn" : "success"} dot`}>
-                    {s.poolSize} tracks
-                  </span>
-                )}
                 {s.active === false && <span className="badge danger">Inactive</span>}
               </div>
-              {s.poolSize != null && (
-                <div className="station-res">
-                  <span className="muted-2">Resource</span>
-                  <div className="res-bar"><div className="res-bar-fill" style={{ width: `${Math.min(100, (s.poolSize / 50) * 100)}%` }} /></div>
-                </div>
-              )}
               <div className="actions">
                 <Link to={`/stations/${s.id}`} className="btn sm">Open</Link>
                 <Link to={`/stations/${s.id}/edit`} className="btn secondary sm">Edit</Link>

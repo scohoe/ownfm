@@ -47,7 +47,10 @@ export default function ResourceMonitor() {
         <span className="res-val">{m ? `${m.cpu.load1.toFixed(2)}` : "—"}</span>
       </div>
       <div className="muted-2" style={{ marginTop: 6 }}>
-        {m ? `${m.app.stations} stations · ${m.app.connections} connections` : (err ? "unavailable" : "loading…")}
+        {m ? `${m.app.stations} stations · ${m.app.activeStations} active · ${m.app.connections} conns` : (err ? "unavailable" : "loading…")}
+      </div>
+      <div className="muted-2">
+        {m ? `up ${Math.floor(m.uptimeSec / 60)}m${m.uptimeSec % 60}s · click for details` : ""}
       </div>
     </div>
   );
