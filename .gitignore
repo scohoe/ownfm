@@ -28,8 +28,9 @@ android/local.properties
 engine/state/
 *.pid
 
-# SQLite
+# SQLite / runtime data
 *.sqlite
+server/data/
 *.sqlite-journal
 *.sqlite-shm
 *.sqlite-wal
