@@ -216,14 +216,12 @@ export default function Stations() {
         <div className="grid">
           {filtered.map((s) => (
             <div className="card station-card" key={s.id}>
-              <div className="card-head">
-                <div className="station-id">
-                  <div className="station-avatar" style={{ background: avatarGradient(s.id) }} aria-hidden="true">
-                    {s.name.slice(0, 1).toUpperCase()}
-                  </div>
-                  <h3 title={s.name}>{s.name}</h3>
+              <div className="station-banner" style={{ background: avatarGradient(s.id) }}>
+                <div className="station-banner-top">
+                  <span className="station-banner-label">Station</span>
+                  {modeBadge(s.mode)}
                 </div>
-                {modeBadge(s.mode)}
+                <h3 title={s.name}>{s.name}</h3>
               </div>
               <div className="desc">{s.description || "No description"}</div>
               {npRow(s)}

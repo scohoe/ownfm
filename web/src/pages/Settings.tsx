@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { api } from "../api";
 import { useToast } from "../toast";
 import { THEMES, applyTheme } from "../theme";
@@ -11,12 +12,14 @@ interface PlayerOpts {
   showSearchLinks: boolean;
   albumArtAsBackground: boolean; backgroundBlurPx: number; backgroundOverlay: number;
   fadeTransition: boolean; fadeDurationMs: number; showSettingsButton: boolean;
+  tunerMotion: "animate" | "mouse" | "off";
 }
 interface AppSettings { stream: StreamQuality; player: PlayerOpts; }
 interface User { id: string; username: string; role: string; createdAt: string; }
 
 export default function Settings() {
   const toast = useToast();
+  const location = useLocation();
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [users, setUsers] = useState<User[]>([]);
   const [err, setErr] = useState("");
@@ -48,6 +51,7 @@ export default function Settings() {
   const [fadeTransition, setFadeTransition] = useState(true);
   const [fadeDurationMs, setFadeDurationMs] = useState(600);
   const [showSettingsButton, setShowSettingsButton] = useState(true);
+  const [tunerMotion, setTunerMotion] = useState<"animate" | "mouse" | "off">("animate");
 
   // new user form
   const [newUser, setNewUser] = useState({ username: "", password: "", role: "user" });
@@ -80,10 +84,17 @@ export default function Settings() {
       setFadeTransition(s.player.fadeTransition);
       setFadeDurationMs(s.player.fadeDurationMs);
       setShowSettingsButton(s.player.showSettingsButton);
+      setTunerMotion(s.player.tunerMotion ?? "animate");
     } catch (e: any) { setErr(e.message); }
     try { setUsers(await api<User[]>("/api/users")); } catch {}
   }
   useEffect(() => { load(); }, []);
+
+  useEffect(() => {
+    if (!location.hash) return;
+    const el = document.getElementById(location.hash.slice(1));
+    if (el) requestAnimationFrame(() => el.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }, [location.hash]);
 
   async function saveStream(e: React.FormEvent) {
     e.preventDefault();
@@ -100,7 +111,8 @@ export default function Settings() {
     e.preventDefault();
     setBusy(true);
     try {
-      await api("/api/settings", { method: "PATCH", body: JSON.stringify({ player: { autoplayBroadcast: autoplay, defaultVolume: volume, showStreamUrl: showUrl, theme, showAlbumArt, showHistory, showTuneInLink, showTrackProgress, showVolumeControls, layout, showStationDescription, showPoolTracks, showSearchLinks, albumArtAsBackground, backgroundBlurPx, backgroundOverlay, fadeTransition, fadeDurationMs, showSettingsButton } }) });
+      const updated = await api<AppSettings>("/api/settings", { method: "PATCH", body: JSON.stringify({ player: { autoplayBroadcast: autoplay, defaultVolume: volume, showStreamUrl: showUrl, theme, showAlbumArt, showHistory, showTuneInLink, showTrackProgress, showVolumeControls, layout, showStationDescription, showPoolTracks, showSearchLinks, albumArtAsBackground, backgroundBlurPx, backgroundOverlay, fadeTransition, fadeDurationMs, showSettingsButton, tunerMotion } }) });
+      window.dispatchEvent(new CustomEvent("ownfm:settings", { detail: updated }));
       toast.push("Player options saved", "success");
       await load();
     } catch (e: any) { toast.push(e.message || "Save failed", "error"); }
@@ -109,7 +121,7 @@ export default function Settings() {
 
   async function resetSettings() {
     if (!confirm("Reset all settings to defaults?")) return;
-    try { await api("/api/settings/reset", { method: "POST", body: "{}" }); toast.push("Settings reset", "success"); await load(); }
+    try { const updated = await api<AppSettings>("/api/settings/reset", { method: "POST", body: "{}" }); window.dispatchEvent(new CustomEvent("ownfm:settings", { detail: updated })); toast.push("Settings reset", "success"); await load(); }
     catch (e: any) { toast.push(e.message || "Reset failed", "error"); }
   }
 
@@ -309,6 +321,21 @@ export default function Settings() {
                 <div className="sp-section-title" id="sp-transitions-title">Transitions</div>
                 {toggleRow("Fade transitions", "Smooth crossfade on track change", fadeTransition, setFadeTransition)}
                 {sliderRow("Fade duration", fadeDurationMs, 100, 2000, 50, setFadeDurationMs, `${fadeDurationMs}ms`, `${fadeDurationMs} milliseconds`)}
+              </section>
+
+              <section className="sp-section" aria-labelledby="sp-ambience-title">
+                <div className="sp-section-title" id="sp-ambience-title">Ambience</div>
+                <div className="sp-row">
+                  <div className="sp-row-label"><span className="sp-row-name">Tuner bar motion</span><span className="sp-row-hint">Background dial needle behavior</span></div>
+                  <select value={tunerMotion} onChange={(e) => setTunerMotion(e.target.value as "animate" | "mouse" | "off")} style={{ minWidth: 150 }} aria-label="Tuner bar motion">
+                    <option value="animate">Animated dial</option>
+                    <option value="mouse">Follow mouse</option>
+                    <option value="off">Off</option>
+                  </select>
+                </div>
+                <p className="muted-2" style={{ margin: "6px 0 0" }}>
+                  Follow mouse eases the needle toward your cursor on the X axis, trailing slightly behind it.
+                </p>
               </section>
 
               <section className="sp-section" aria-labelledby="sp-links-title">

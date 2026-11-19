@@ -42,7 +42,7 @@ export const StationRulesSchema = z.object({
   noRepeatHours: z.number().int().min(0).max(168).default(6),
   crossfadeSec: z.number().int().min(0).max(30).default(2),
   dayparting: z
-    .array(z.object({ hours: z.array(z.number().int()), overrides: z.record(z.any()) }))
+    .array(z.object({ hours: z.array(z.number().int()), overrides: z.record(z.string(), z.any()) }))
     .optional(),
   introIdents: z.array(z.string()).optional(),
 }).refine(

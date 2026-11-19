@@ -31,6 +31,7 @@ export interface PlayerSettings {
   fadeTransition: boolean;
   fadeDurationMs: number;
   showSettingsButton: boolean;
+  tunerMotion: "animate" | "mouse" | "off";
 }
 
 export interface AppSettings {
@@ -40,7 +41,7 @@ export interface AppSettings {
 
 const DEFAULTS: AppSettings = {
   stream: { bitrateKbps: 192, sampleRate: 44100, channels: 2, format: "mp3", tuneInBaseUrl: "" },
-  player: { autoplayBroadcast: true, defaultVolume: 1, showStreamUrl: true, theme: "radio", showAlbumArt: true, showHistory: true, showTuneInLink: true, showTrackProgress: true, showVolumeControls: true, layout: "horizontal", showStationDescription: true, showPoolTracks: true, showSearchLinks: true, albumArtAsBackground: true, backgroundBlurPx: 24, backgroundOverlay: 0.55, fadeTransition: true, fadeDurationMs: 600, showSettingsButton: true },
+  player: { autoplayBroadcast: true, defaultVolume: 1, showStreamUrl: true, theme: "radio", showAlbumArt: true, showHistory: true, showTuneInLink: true, showTrackProgress: true, showVolumeControls: true, layout: "horizontal", showStationDescription: true, showPoolTracks: true, showSearchLinks: true, albumArtAsBackground: true, backgroundBlurPx: 24, backgroundOverlay: 0.55, fadeTransition: true, fadeDurationMs: 600, showSettingsButton: true, tunerMotion: "animate" },
 };
 
 export class SettingsService {

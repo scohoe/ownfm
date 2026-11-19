@@ -1,5 +1,6 @@
 import { Routes, Route, NavLink, Navigate, Link } from "react-router-dom";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { useLocation } from "react-router-dom";
 import { api, getToken, setToken } from "./api";
 
 import Connections from "./pages/Connections";
@@ -16,7 +17,16 @@ export default function App() {
   const [openMode, setOpenMode] = useState<boolean | null>(null);
   const [authed, setAuthed] = useState<boolean>(!!getToken());
   const [theme, setTheme] = useState<string | undefined>(undefined);
+  const [settingsMenuOpen, setSettingsMenuOpen] = useState(false);
+  const [tunerMotion, setTunerMotion] = useState<"animate" | "mouse" | "off">("animate");
+  const tunerRef = useRef<HTMLDivElement>(null);
+  const needleRef = useRef<HTMLDivElement>(null);
+  const location = useLocation();
   useTheme(theme);
+
+  useEffect(() => {
+    if (location.pathname === "/settings") setSettingsMenuOpen(true);
+  }, [location.pathname]);
 
   useEffect(() => {
     api<{ openMode: boolean }>("/healthz").then((h) => {
@@ -27,10 +37,51 @@ export default function App() {
 
   // Apply the saved theme app-wide (defaults to Midnight Radio if unavailable).
   useEffect(() => {
-    api<{ player?: { theme?: string } }>("/api/settings")
-      .then((s) => setTheme(s.player?.theme))
+    api<{ player?: { theme?: string; tunerMotion?: "animate" | "mouse" | "off" } }>("/api/settings")
+      .then((s) => {
+        setTheme(s.player?.theme);
+        setTunerMotion(s.player?.tunerMotion ?? "animate");
+      })
       .catch(() => setTheme(undefined));
   }, [authed, openMode]);
+
+  useEffect(() => {
+    const onSettings = (e: Event) => {
+      const p = (e as CustomEvent<{ player?: { theme?: string; tunerMotion?: "animate" | "mouse" | "off" } }>).detail?.player;
+      if (!p) return;
+      if (p.tunerMotion) setTunerMotion(p.tunerMotion);
+      if (p.theme !== undefined) setTheme(p.theme);
+    };
+    window.addEventListener("ownfm:settings", onSettings);
+    return () => window.removeEventListener("ownfm:settings", onSettings);
+  }, []);
+
+  // Optional ambient tuner: eased follow of the mouse X position.
+  useEffect(() => {
+    if (tunerMotion !== "mouse") return;
+    const tuner = tunerRef.current;
+    const needle = needleRef.current;
+    if (!tuner || !needle) return;
+    let raf = 0;
+    let current = 0;
+    let target = 0;
+    const onMove = (e: MouseEvent) => {
+      const r = tuner.getBoundingClientRect();
+      target = Math.max(0, Math.min(r.width - 4, e.clientX - r.left));
+    };
+    const tick = () => {
+      current += (target - current) * 0.08;
+      needle.style.transform = `translate3d(${current}px, 0, 0)`;
+      raf = requestAnimationFrame(tick);
+    };
+    window.addEventListener("mousemove", onMove);
+    raf = requestAnimationFrame(tick);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      cancelAnimationFrame(raf);
+      needle.style.transform = "";
+    };
+  }, [tunerMotion]);
 
   if (openMode === null) {
     return (
@@ -48,7 +99,7 @@ export default function App() {
   }
 
   return (
-    <div className="app">
+    <div className={`app tuner-${tunerMotion}`}>
       <div className="app-bg" aria-hidden="true">
         <div className="app-bg__dial" />
         <div className="app-bg__glow" />
@@ -64,13 +115,27 @@ export default function App() {
             <span /><span /><span /><span /><span />
           </span>
         </div>
-        <div className="tuner" aria-hidden="true">
-          <div className="tuner-scale" />
-          <div className="tuner-needle" />
-        </div>
         <NavLink to="/" end>Stations</NavLink>
         <NavLink to="/connections">Connections</NavLink>
-        <NavLink to="/settings">Settings</NavLink>
+        <div className="nav-settings">
+          <NavLink to="/settings" onClick={() => setSettingsMenuOpen(true)}>Settings</NavLink>
+          <button
+            className={`nav-toggle ${settingsMenuOpen ? "open" : ""}`}
+            onClick={() => setSettingsMenuOpen((o) => !o)}
+            aria-expanded={settingsMenuOpen}
+            aria-label="Toggle settings sections"
+            title="Settings sections"
+          >
+            <span aria-hidden="true">▾</span>
+          </button>
+        </div>
+        <div className={`nav-submenu ${settingsMenuOpen ? "open" : ""}`}>
+          <div className="nav-submenu-inner">
+            <Link to="/settings#settings-stream-head" onClick={() => setSettingsMenuOpen(false)}>Stream</Link>
+            <Link to="/settings#settings-player-head" onClick={() => setSettingsMenuOpen(false)}>Player page</Link>
+            <Link to="/settings#settings-users-head" onClick={() => setSettingsMenuOpen(false)}>User accounts</Link>
+          </div>
+        </div>
         <NavLink to="/stations/new">+ New station</NavLink>
         {!openMode && (
           <button className="linkbtn" onClick={() => { setToken(null); setAuthed(false); }}>
@@ -99,6 +164,10 @@ export default function App() {
         </div>
       </nav>
       <main className="main" id="main-content">
+        <div className="tuner tuner--page" aria-hidden="true" ref={tunerRef}>
+          <div className="tuner-scale" />
+          <div className="tuner-needle" ref={needleRef} />
+        </div>
         <Routes>
           <Route path="/" element={<Stations />} />
           <Route path="/resources" element={<Resources />} />

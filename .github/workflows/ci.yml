@@ -27,19 +27,19 @@ jobs:
   server:
     name: server (typecheck + tests)
     runs-on: ubuntu-latest
-    # Self-skips until M1 lands server/package.json
     steps:
       - uses: actions/checkout@v4
-      - name: Build & test (wires up in M1)
-        working-directory: server
-        run: |
-          if [ ! -f package.json ]; then
-            echo "No server project yet — arrives in M1. Skipping."
-            exit 0
-          fi
-          npm ci
-          npm run typecheck --if-present
-          npm test --if-present
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install workspace dependencies
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck --workspace server
+      - name: Test
+        run: npm test --workspace server
 
   web:
     name: web (typecheck + build)
@@ -50,13 +50,13 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: package-lock.json
+      - name: Install workspace dependencies
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck --workspace web
       - name: Build
-        working-directory: web
-        run: |
-          npm ci
-          npm run typecheck
-          npm run build
+        run: npm run build --workspace web
 
   android:
     name: android (lint)

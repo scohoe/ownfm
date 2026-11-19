@@ -338,6 +338,7 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
         fadeTransition: z.boolean().optional(),
         fadeDurationMs: z.number().int().min(100).max(2000).optional(),
         showSettingsButton: z.boolean().optional(),
+        tunerMotion: z.enum(["animate", "mouse", "off"]).optional(),
       }).optional(),
     }).safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: body.error.flatten() });
