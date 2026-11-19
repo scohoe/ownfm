@@ -1,4 +1,4 @@
-# OwnFM
+# 🔘OwnFM
 
 **24/7 personal radio stations built from your own media server.**
 
