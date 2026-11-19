@@ -10,7 +10,9 @@ Auth header: `Authorization: Bearer <token>`.
 
 ### `POST /api/auth/login`
 Body: `{ "username": string, "password": string }`.
-Returns: `{ token, openMode }`. In open mode any/empty credentials yield a dev token.
+Returns: `{ token, openMode, user? }`. Both fields are required by validation. In open mode
+routes are effectively open regardless of this token; when local user accounts exist, they
+are authenticated here first (legacy env admin is a fallback).
 
 ### Health / status
 - `GET /healthz` → `{ ok, openMode }`
@@ -53,7 +55,8 @@ Returns: `{ token, openMode }`. In open mode any/empty credentials yield a dev t
 - `POST /api/stations/from-preset` body `{ presetId, name?, mode?, description? }` → `Station` (201)
 - `GET /api/stations/:id/personal?n=10` → `{ station, listener, tracks: Track[] }` endless queue
 - `GET /api/stations/:id/stream` → `{ url, liveUrl, mount, slug }` (broadcast only)
-- `GET /api/stations/:id/stream/live` → proxied Icecast MP3 (browser-playable)
+- `GET /api/stations/:id/stream/live` → proxied Icecast MP3 (frame-aligned, browser-playable, public)
+- `GET /api/stations/:id/nowplaying` → `{ track, index, positionSec, totalSec, startedAt, tracks }`
 - `POST /api/stations/:id/broadcast/refresh` → `{ slug, trackCount, path }`
 - `GET /api/stations/:id/m3u` → M3U playlist (broadcast mount URL or personal pool URLs)
 
@@ -87,6 +90,36 @@ Standard Subsonic-style responses wrapped in `{ "subsonic-response": { status, v
 
 Auth: in non-open mode, pass `?u=<admin>&p=<password>` (plain or hex-encoded). Stations appear under **Internet Radio** in Subsonic clients.
 
+## Settings
+
+- `GET /api/settings` → `{ stream: {...}, player: {...} }`
+- `PATCH /api/settings` body partial `{ stream?, player? }` → updated settings. Triggers broadcast regenerate (stream quality).
+- `POST /api/settings/reset` → resets to defaults.
+
+### Stream quality (`stream`)
+`{ bitrateKbps: 32..320, sampleRate: 22050|32000|44100|48000, channels: 1|2, format: "mp3", tuneInBaseUrl: string }`
+
+`tuneInBaseUrl` (optional) overrides the public base URL used for tune-in links, copy-link buttons, and M3U/OpenSubsonic stream URLs (e.g. `https://radio.example.com:8000`). Empty = server default (`ICECAST_PUBLIC_URL`).
+
+### Player options (`player`)
+`{ autoplayBroadcast, defaultVolume (0..1), showStreamUrl, showTuneInLink, showAlbumArt,
+showHistory, showTrackProgress, showVolumeControls, showStationDescription, showPoolTracks,
+showSearchLinks, albumArtAsBackground, backgroundBlurPx, backgroundOverlay, fadeTransition,
+fadeDurationMs, showSettingsButton, layout: "horizontal"|"vertical",
+theme: "radio"|"neon"|"dawn"|"light"|"dark"|"system" }`
+
+`radio` (Midnight Radio) is the default app-wide theme; `system` follows the OS light/dark
+setting. Themes are applied via CSS variables on `document.documentElement[data-theme]`.
+
+## User accounts
+
+- `GET /api/users` → `User[]` (`{ id, username, role, createdAt, updatedAt }`)
+- `POST /api/users` body `{ username, password (min 8), role? }` → `User` (201). 409 if username exists.
+- `PATCH /api/users/:id` body `{ password?, role? }` → `User`.
+- `DELETE /api/users/:id` → 204.
+
+Passwords are stored hashed (scrypt) with a per-password salt; plaintext is never persisted or logged.
+
 ## Errors
 
 Errors are JSON `{ "error": string | object }` with appropriate HTTP status codes (400 validation, 401 auth, 404 not found, 501 not implemented, 502 upstream).
@@ -94,5 +127,8 @@ Errors are JSON `{ "error": string | object }` with appropriate HTTP status code
 ## Notes
 
 - Personal queue is per-listener and persisted in `play_history` for no-repeat across sessions.
-- Broadcast stations are shared timelines served by Icecast at `http://<host>:8000/<slug>.mp3`.
+- Broadcast stations are shared timelines served by Icecast at `http://<host>:8000/<slug>.mp3`
+  (or the configured `tuneInBaseUrl`). ICY `StreamTitle` metadata is pushed on track changes.
+- In-page web playback uses the same-origin `/api/stations/:id/stream/live` proxy; tune-in links
+  and M3U/OpenSubsonic use the direct public mount URL.
 - Pool cache TTL: 5 minutes (`Scheduler`); invalidated on station patch/delete.

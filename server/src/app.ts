@@ -3,6 +3,8 @@ import cors from "@fastify/cors";
 import { openDb, type Db } from "./db.js";
 import { ConnectionService } from "./connections/service.js";
 import { StationService } from "./stations/service.js";
+import { UserService } from "./services/users.js";
+import { SettingsService } from "./services/settings.js";
 import { Scheduler } from "./stations/scheduler.js";
 import { createConnector } from "./connectors/index.js";
 import type { Connection } from "./connectors/types.js";
@@ -30,9 +32,13 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
   const db = opts.db ?? openDb(opts.dbPath ?? ":memory:");
   const connections = new ConnectionService(db);
   const stations = new StationService(db);
+  const users = new UserService(db);
+  const settings = new SettingsService(db);
+  // seed an admin account from env on first run (when password auth is enabled)
+  try { users.seedFromEnv(config.adminUser, config.adminPassword); } catch {}
   const connectorFactory = opts.connectorFactory ?? createConnector;
   const scheduler = new Scheduler(db, connections, connectorFactory);
-  const broadcast = new BroadcastService(stations, scheduler, opts.playlistDir, undefined, opts.cacheTracks);
+  const broadcast = new BroadcastService(stations, scheduler, opts.playlistDir, undefined, opts.cacheTracks, () => settings.get("stream"));
 
   const app = Fastify({ logger: false });
   (app as any).broadcast = broadcast;
@@ -75,17 +81,26 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
 
   // auth
   app.post("/api/auth/login", async (req, reply) => {
-    if (openMode()) {
+    if (openMode() && users.list().length === 0) {
       const token = await issueToken("dev");
       return { token, openMode: true };
     }
     const body = z.object({ username: z.string(), password: z.string() }).safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: "bad body" });
-    if (body.data.username !== (process.env.ADMIN_USER ?? "admin") || body.data.password !== (process.env.ADMIN_PASSWORD ?? "")) {
-      return reply.code(401).send({ error: "invalid credentials" });
+    // try user accounts first
+    const u = users.authenticate(body.data.username, body.data.password);
+    if (u) {
+      const token = await issueToken(u.username, u.role);
+      return { token, openMode: false, user: { username: u.username, role: u.role } };
     }
-    const token = await issueToken(body.data.username);
-    return { token, openMode: false };
+    // legacy env admin fallback
+    if (body.data.username === (process.env.ADMIN_USER ?? "admin") && body.data.password === (process.env.ADMIN_PASSWORD ?? "")) {
+      if (process.env.ADMIN_PASSWORD) {
+        const token = await issueToken(body.data.username);
+        return { token, openMode: false };
+      }
+    }
+    return reply.code(401).send({ error: "invalid credentials" });
   });
 
   // protected scope
@@ -289,7 +304,85 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     if (!s) return reply.code(404).send({ error: "not found" });
     if (!isBroadcast(s)) return reply.code(400).send({ error: "station is not a broadcast station" });
     const slug = slugify(s.name, s.id);
-    return { url: broadcast.mountUrl(slug), liveUrl: `/api/stations/${id}/stream/live`, mount: `/${slug}.mp3`, slug };
+    return { url: tuneInUrl(slug), liveUrl: `/api/stations/${id}/stream/live`, mount: `/${slug}.mp3`, slug };
+  });
+
+  // settings
+  app.get("/api/settings", guard, async () => settings.getAll());
+  app.patch("/api/settings", guard, async (req, reply) => {
+    const body = z.object({
+      stream: z.object({
+        bitrateKbps: z.number().int().min(32).max(320).optional(),
+        sampleRate: z.number().int().refine((v) => [22050, 32000, 44100, 48000].includes(v), "unsupported sample rate").optional(),
+        channels: z.union([z.literal(1), z.literal(2)]).optional(),
+        format: z.literal("mp3").optional(),
+        tuneInBaseUrl: z.string().max(300).optional(),
+      }).optional(),
+      player: z.object({
+        autoplayBroadcast: z.boolean().optional(),
+        defaultVolume: z.number().min(0).max(1).optional(),
+        showStreamUrl: z.boolean().optional(),
+        theme: z.enum(["radio", "neon", "dawn", "light", "dark", "system"]).optional(),
+        showAlbumArt: z.boolean().optional(),
+        showHistory: z.boolean().optional(),
+        showTuneInLink: z.boolean().optional(),
+        showTrackProgress: z.boolean().optional(),
+        showVolumeControls: z.boolean().optional(),
+        layout: z.enum(["horizontal", "vertical"]).optional(),
+        showStationDescription: z.boolean().optional(),
+        showPoolTracks: z.boolean().optional(),
+        showSearchLinks: z.boolean().optional(),
+        albumArtAsBackground: z.boolean().optional(),
+        backgroundBlurPx: z.number().int().min(0).max(60).optional(),
+        backgroundOverlay: z.number().min(0).max(1).optional(),
+        fadeTransition: z.boolean().optional(),
+        fadeDurationMs: z.number().int().min(100).max(2000).optional(),
+        showSettingsButton: z.boolean().optional(),
+      }).optional(),
+    }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: body.error.flatten() });
+    const updated = settings.setAll(body.data as any);
+    // refresh broadcast engine config so quality changes take effect
+    broadcast.regenerateAll().catch(() => {});
+    return updated;
+  });
+  app.post("/api/settings/reset", guard, async () => {
+    const r = settings.reset();
+    broadcast.regenerateAll().catch(() => {});
+    return r;
+  });
+
+  // user accounts
+  app.get("/api/users", guard, async () => users.list());
+  app.post("/api/users", guard, async (req, reply) => {
+    const body = z.object({
+      username: z.string().min(1).max(64),
+      password: z.string().min(8).max(256),
+      role: z.enum(["admin", "user"]).default("user"),
+    }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: body.error.flatten() });
+    if (users.getByUsername(body.data.username)) return reply.code(409).send({ error: "username already exists" });
+    const u = users.create(body.data);
+    return reply.code(201).send(u);
+  });
+  app.patch("/api/users/:id", guard, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const u = users.get(id);
+    if (!u) return reply.code(404).send({ error: "not found" });
+    const body = z.object({
+      password: z.string().min(8).max(256).optional(),
+      role: z.enum(["admin", "user"]).optional(),
+    }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: body.error.flatten() });
+    if (body.data.password) users.setPassword(id, body.data.password);
+    if (body.data.role) users.setRole(id, body.data.role);
+    return users.get(id);
+  });
+  app.delete("/api/users/:id", guard, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    if (!users.get(id)) return reply.code(404).send({ error: "not found" });
+    if (!users.delete(id)) return reply.code(404).send({ error: "not found" });
+    return reply.code(204).send();
   });
 
   // Generic media proxy: fetches a media-server stream URL (validated against
@@ -317,6 +410,8 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
       "Content-Type": ct,
       "Cache-Control": "no-cache, no-store",
       "Connection": "keep-alive",
+      "Accept-Ranges": "none",
+      "Access-Control-Allow-Origin": "*",
     });
     const reader = res.body.getReader();
     const cleanup = () => { try { reader.cancel(); } catch {} };
@@ -337,7 +432,24 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
 
   // Browser-friendly proxy of the Icecast mount: buffers until an MP3 frame boundary
   // so web <audio> can play the (otherwise mid-frame) live stream.
-  app.get("/api/stations/:id/stream/live", guard, async (req, reply) => {
+  // tune-in URL: honors the settings override, else the configured public Icecast URL
+  function tuneInUrl(slug: string): string {
+    const base = settings.get("stream").tuneInBaseUrl?.trim().replace(/\/+$/, "");
+    if (base) return `${base}/${slug}.mp3`;
+    return broadcast.mountUrl(slug);
+  }
+
+  app.get("/api/stations/:id/nowplaying", guard, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const s = stations.get(id);
+    if (!s) return reply.code(404).send({ error: "not found" });
+    if (!isBroadcast(s)) return reply.code(400).send({ error: "station is not a broadcast station" });
+    return broadcast.nowPlaying(s);
+  });
+
+  // Public (no auth) so browser <audio> elements can load the proxied stream
+  // without attaching a Bearer token; the mount itself is not sensitive.
+  app.get("/api/stations/:id/stream/live", async (req, reply) => {
     const { id } = req.params as { id: string };
     const s = stations.get(id);
     if (!s) return reply.code(404).send({ error: "not found" });
@@ -355,6 +467,8 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
       "Content-Type": "audio/mpeg",
       "Cache-Control": "no-cache, no-store",
       "Connection": "keep-alive",
+      "Accept-Ranges": "none",
+      "Access-Control-Allow-Origin": "*",
     });
     const reader = res.body.getReader();
     let buf = Buffer.alloc(0);
@@ -443,7 +557,7 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     return { id: data.id, claimed: !!data.authToken, authToken: data.authToken ?? null };
   });
 
-  registerRest(app, { stations, broadcast, scheduler, connections });
+  registerRest(app, { stations, broadcast, scheduler, connections, settings });
 
   app.get("/api/stations/:id/m3u", guard, async (req, reply) => {
     const { id } = req.params as { id: string };
@@ -451,7 +565,7 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     if (!s) return reply.code(404).send({ error: "not found" });
     reply.header("Content-Type", "audio/x-mpegurl");
     if (isBroadcast(s)) {
-      const url = broadcast.mountUrl(slugify(s.name, s.id));
+      const url = tuneInUrl(slugify(s.name, s.id));
       return `#EXTM3U\n#EXTINF:-1,${s.name}\n${url}\n`;
     }
     const pool = await scheduler.getPool(s);

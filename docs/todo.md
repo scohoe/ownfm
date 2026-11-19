@@ -1,0 +1,29 @@
+# OwnFM — To-Do (living list)
+
+## Player page options (web + Android)
+- [x] Apply `player` settings (autoplay broadcast, default volume, show stream URL, theme) in the web Player page.
+- [ ] Apply remaining player options consistently on StationDetail (currently its own inline player).
+- [ ] Persist player options per-user (not just global) when user accounts enabled.
+- [ ] Android: mirror player options (autoplay, volume, theme) in connected + standalone modes.
+- [x] Theme switching (6 themes incl. light/dark/system) wired to CSS variables, with a visual picker.
+
+## User accounts & security
+- [ ] Enforce auth when user accounts exist (disable open mode) and require admin for settings/user management.
+- [ ] Password reset flow (email not available for self-hosted; admin reset + optional recovery code).
+- [ ] JWT in httpOnly cookie instead of localStorage (XSS hardening) for web.
+- [ ] Rate limiting on /api/auth/login.
+- [ ] CSRF protection if moving to cookies.
+- [ ] Audit log for user/settings changes.
+
+## Stream quality
+- [ ] Apply stream quality to cached transcodes (not just Icecast encoder) if re-encoding cached MP3s.
+- [ ] Per-station quality override.
+- [ ] Adaptive bitrate option for personal mode (client-side).
+
+## Other
+- [ ] Emby connector (M7).
+- [ ] Dayparting (M7).
+- [x] ICY now-playing metadata (M7) — mount exposes `StreamTitle`; web pages display current track.
+- [ ] RDS metadata (M7).
+- [ ] Top-of-hour idents (M7).
+- [ ] Android M6b remaining parity (connected-mode UI implemented; standalone/scheduler/TV UX still open).

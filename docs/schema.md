@@ -195,7 +195,8 @@ Tables:
 - `connections` — stored connections (auth JSON).
 - `stations` — station rows (rules JSON).
 - `play_history` — per (station, listener) played track keys + timestamps, used for no-repeat.
-- `users` (if auth enabled) — local accounts.
+- `users` — local accounts (id, username unique, password_hash scrypt, role admin/user, timestamps).
+- `settings` — key/value JSON settings (stream quality, player options). Keys: `stream`, `player`.
 
 See `server/src/db.ts` for the exact schema.
 

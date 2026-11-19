@@ -6,12 +6,17 @@ import Connections from "./pages/Connections";
 import Stations from "./pages/Stations";
 import StationNew from "./pages/StationNew";
 import StationDetail from "./pages/StationDetail";
+import Player from "./pages/Player";
 import Resources from "./pages/Resources";
+import Settings from "./pages/Settings";
 import Login from "./pages/Login";
 import ResourceMonitor from "./components/ResourceMonitor";
+import { useTheme } from "./theme";
 export default function App() {
   const [openMode, setOpenMode] = useState<boolean | null>(null);
   const [authed, setAuthed] = useState<boolean>(!!getToken());
+  const [theme, setTheme] = useState<string | undefined>(undefined);
+  useTheme(theme);
 
   useEffect(() => {
     api<{ openMode: boolean }>("/healthz").then((h) => {
@@ -19,6 +24,13 @@ export default function App() {
       if (h.openMode) setAuthed(true);
     }).catch(() => setOpenMode(false));
   }, []);
+
+  // Apply the saved theme app-wide (defaults to Midnight Radio if unavailable).
+  useEffect(() => {
+    api<{ player?: { theme?: string } }>("/api/settings")
+      .then((s) => setTheme(s.player?.theme))
+      .catch(() => setTheme(undefined));
+  }, [authed, openMode]);
 
   if (openMode === null) {
     return (
@@ -37,11 +49,28 @@ export default function App() {
 
   return (
     <div className="app">
+      <div className="app-bg" aria-hidden="true">
+        <div className="app-bg__dial" />
+        <div className="app-bg__glow" />
+        <div className="app-bg__glow two" />
+        <div className="app-bg__scan" />
+      </div>
       <a className="sr-only" href="#main-content">Skip to content</a>
       <nav className="nav" aria-label="Primary">
         <div className="brand">OwnFM</div>
+        <div className="radio-chrome" aria-hidden="true">
+          <span className="onair"><span className="onair-dot" />ON AIR<span className="onair-sub">24/7</span></span>
+          <span className="signal">
+            <span /><span /><span /><span /><span />
+          </span>
+        </div>
+        <div className="tuner" aria-hidden="true">
+          <div className="tuner-scale" />
+          <div className="tuner-needle" />
+        </div>
         <NavLink to="/" end>Stations</NavLink>
         <NavLink to="/connections">Connections</NavLink>
+        <NavLink to="/settings">Settings</NavLink>
         <NavLink to="/stations/new">+ New station</NavLink>
         {!openMode && (
           <button className="linkbtn" onClick={() => { setToken(null); setAuthed(false); }}>
@@ -74,8 +103,10 @@ export default function App() {
           <Route path="/" element={<Stations />} />
           <Route path="/resources" element={<Resources />} />
           <Route path="/connections" element={<Connections />} />
+          <Route path="/settings" element={<Settings />} />
           <Route path="/stations/new" element={<StationNew />} />
           <Route path="/stations/:id" element={<StationDetail />} />
+          <Route path="/stations/:id/player" element={<Player />} />
           <Route path="/stations/:id/edit" element={<StationNew edit />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -9,7 +9,7 @@ Plex; Emby later) and turning your library into 24/7 radio stations. Two modes:
 Broadcast (shared Icecast MP3 stream) and Personal (endless non-repeating per listener).
 Plus web player and Android app (phone + TV), standalone or connected.
 
-Repo: https://github.com/scohoe/ownfm (private) · local `C:\Users\scoho\ownfm`
+Repo: https://github.com/scohoe/ownfm (private) · local `C:\dev\ownfm`
 Owner: scohoe · License proprietary (GPL-3.0 if published).
 
 ## 2. Milestone status
@@ -25,7 +25,7 @@ Owner: scohoe · License proprietary (GPL-3.0 if published).
 | M6 Android scaffold | ✅ | builds green |
 | M6b Android connected mode | ✅ | UI, playback, Google Cast (commit 30cb1c6) |
 | M6b Android standalone mode | ⏳ | direct media-server login + on-device scheduler (pending) |
-| M7 Emby/dayparting/ICY/idents | ⏳ | not started |
+| M7 Emby/dayparting/ICY/idents | ⏳ | ICY metadata done; Emby/dayparting/idents pending |
 
 ## 3. What was done this session
 
@@ -58,13 +58,82 @@ Owner: scohoe · License proprietary (GPL-3.0 if published).
 - `engine/rebuild-liq.sh`: fixed (slug sanitization, no jq dependency).
 - Commit: `feat(broadcast): auto-regenerate radio.liq and supervise Liquidsoap`.
 
-### 3.5 Browser playback proxy
+### 3.5 Browser playback proxy (previous session)
 - `server/src/app.ts`: added `/api/stations/:id/stream/live` (proxies Icecast mount,
   buffers until MP3 frame boundary so browsers can decode).
 - `server/src/app.ts`: added `/api/proxy/stream?url=...` (proxies media-server
   streams; origin validated against known connections).
 - `StationDetail.tsx` uses `liveUrl` (proxy) for broadcast playback.
 - Commit: `feat(web): proxy Icecast stream with MP3 frame alignment`.
+
+### 3.6 Settings, user accounts, player page (this session)
+- DB: added `users` + `settings` tables; scrypt password hashing; user account CRUD API.
+- Settings API: `GET/PATCH /api/settings`, reset; stream quality (bitrate/sample rate/channels) flows into Liquidsoap `radio.liq`.
+- Player page: new route `/stations/:id/player` with live now-playing metadata (polls `/api/stations/:id/nowplaying`), album art background, fade transitions, search links, copy-stream-link buttons, inline settings panel.
+- Added player-presentation settings (albumArtAsBackground, blur, overlay, fade, settings button, etc.).
+- Fixed port conflict: MusicBrainz Picard was bound to :8000, blocking Icecast. Killed Picard; Icecast now serves MP3 on :8000. Verified mount returns MPEG ADTS.
+- Docker stack rebuilt and running.
+
+### 3.7 Streaming validation + playback reliability (this session)
+- Verified Icecast mount `http://localhost:8000/dfwdrive.mp3` returns MPEG ADTS (128 kbps) with `icy-metaint`.
+- Diagnosed in-page playback failures: React-controlled `src` was being rebound on re-render
+  (Play button imperatively switched to proxy URL while JSX kept direct-mount URL), plus
+  cross-origin/CORS and missing frame alignment on first load. Fixed by using the same-origin
+  frame-aligned proxy (`/api/stations/:id/stream/live`) as the in-page `src` on both
+  StationDetail and Player pages, and removing imperative src rebinding.
+- Made `/stream/live` public (no auth) so browser `<audio>` can load it without a Bearer token;
+  added `Accept-Ranges: none` and CORS headers to proxy responses.
+- Added ICY now-playing metadata (M7): server pushes `Artist - Title` to Icecast admin API on
+  regenerate and every 15s; mount now exposes `StreamTitle` via `icy-metaint`; web Player
+  displays current track via `/nowplaying`.
+- Validated proxy endpoint returns 200 audio/mpeg and keeps connection alive.
+- Fixed repeated-track / partial-song playback: made playlist and radio.liq writes idempotent (no mtime churn), switched Liquidsoap playlist to `reload_mode=watch` with `reload=0`, and preserved `startedAt` across identical regenerations.
+
+### 3.8 Tune-in link fix + Stations page now-playing (this session)
+- **Tune-in root cause**: the saved `tuneInBaseUrl` setting was `http://192.168.1.75:4550`
+  (the web app itself, port 4550) instead of Icecast (port 8000). Every tune-in link therefore
+  hit the SPA catch-all → served `index.html` → "redirects back to base url".
+  Fixed the stored value to `http://192.168.1.75:8000`; verified `/api/stations/:id/stream`
+  now returns the Icecast URL and the mount answers 200 `audio/mpeg`.
+  (Server wiring was already correct: `tuneInUrl()` honors the setting, empty = ICECAST_PUBLIC_URL.)
+- Settings page: added an inline warning when "Tune-in base URL" matches the app's own origin
+  (`window.location.origin`), plus clearer hint text ("Icecast address, usually port 8000, not
+  the web app") and a preview of the resulting link shape.
+- Stations page: each station card now shows live now-playing (pulsing green dot, cover art
+  thumb, title/artist) polled from `/api/stations/:id/nowplaying` every 10s; personal-only
+  stations show a muted "Personal · endless mix" line. Added per-station gradient avatar
+  chips, card hover lift, `prefers-reduced-motion` support, "N live" count in the header, and
+  removed redundant toolbar help text.
+- Web typecheck/build clean; Docker rebuilt; new bundle verified served (`index-CiNR6CRc.js`).
+
+### 3.9 Themes + radio ambience (this session)
+- Added app-wide theme system: `web/src/theme.ts` with six themes — **Midnight Radio (default)**,
+  After Hours, Morning Drive, Daylight, Studio Dark, System. Themes are CSS variable overrides
+  applied via `document.documentElement.dataset.theme`; `System` follows OS light/dark changes.
+  Settings page now has a visual swatch picker with live preview.
+- Server: widened the settings `theme` enum and changed the default to `radio`; live DB setting
+  migrated from `system` to `radio` via the API.
+- Radio feel: added a fixed CSS-only ambience layer (slowly rotating dial rings, drifting glow,
+  faint scanlines — transform/opacity animations on composited layers, `contain: strict`),
+  plus sidebar chrome: pulsing "ON AIR 24/7" badge, animated signal bars, and a sweeping tuner
+  needle. All animations respect `prefers-reduced-motion` and hide on narrow screens.
+- Introduced `--on-accent` so button text stays legible across amber/blue light/dark themes.
+- Verified: server typecheck + 30 tests pass, web typecheck/build clean, Docker rebuilt,
+  `data-theme` default persisted, Icecast mount still 200 `audio/mpeg`.
+
+### 3.10 Player page: centered, responsive, accessible, smooth art (this session)
+- Rebuilt Player layout as centered class-based CSS (`.player-shell` max-width 760px, flex-centered
+  card) instead of inline styles; collapses to a single centered column on narrow screens.
+- Moved cover art out of the now-playing row into the main `.player-artwork` card element; the same
+  `displayedTrack` now drives card art, page background, track text, search links and media-session
+  metadata, all crossfading together via one shared fade state (reduced-motion respected).
+- Added accessibility: `aria-live="polite"` now-playing region, `aria-label` on both audio elements,
+  `role="status"` for playback errors, semantic heading order, `sr-only` loading status, Escape
+  handling plus focus restore for the settings dialog.
+- Added `coverUrl` to the web `Track` type so personal-mode tracks also show artwork.
+- Verified: web typecheck/build clean, Docker rebuilt, new bundle served, `nowplaying` returns a
+  cover URL for the artwork.
+- Ran server tests (30 passing) and web typecheck/build (clean); rebuilt Docker; verified mount.
 
 ## 4. Resolved: Liquidsoap silent output
 
@@ -140,6 +209,7 @@ Android: open `android/` in Android Studio; `gradlew assembleDebug`
 8. Web bundle caching: hard-refresh after rebuild.
 9. **NEW**: Liquidsoap outputs silence even with valid cached MP3s. Under investigation (see §4).
 10. **NEW**: `host.docker.internal` resolves on host (Windows Docker Desktop) but media-server playUrls using it may not be browser-playable in all cases.
+11. **NEW**: Port 8000 conflicts with MusicBrainz Picard (and possibly other apps). If Icecast won't bind or mounts return non-MP3, check `Get-NetTCPConnection -LocalPort 8000` and close the conflicting process.
 
 ## 10. Conventions
 
@@ -163,7 +233,27 @@ Android: open `android/` in Android Studio; `gradlew assembleDebug`
   Google Cast (Cast SDK) with expanded controls, Prefs persistence.
 - Station name auto-fills when selecting a preset or genre.
 
-### Immediate (next focus): UI/UX usability & design pass
+### ✅ Resolved this session (settings + player)
+- Settings foundation implemented: `users` + `settings` tables, scrypt password hashing,
+  user account CRUD, settings API (stream quality + player options), web Settings page.
+- Stream quality setting flows into Liquidsoap `radio.liq` encoder config.
+- Web Player and Settings pages implemented; player options are applied in the Player page,
+  including the six-theme picker. See `docs/todo.md` for remaining security/player work.
+
+### ✅ Resolved this session
+- Liquidsoap silent output fixed (mksafe). Broadcast audio verified on both
+  local Navidrome and remote media server (-13 / -9 dB). M2 complete.
+- Station building UX implemented (`feat(stations)`): expanded rule types, AND/OR
+  groups, weights/caps, live pool preview, presets, drag-and-drop ordering,
+  empty-pool warnings; web editor + API + tests; Android models synced.
+
+
+### Immediate (next focus): Remaining M7 + playback verification
+- Verify in-page playback across Chrome/Firefox/Edge on StationDetail + Player pages (proxy src).
+- Complete M7: Emby connector, dayparting, top-of-hour idents.
+- Keep an eye on port 8000 conflicts (Picard etc.).
+
+### UI/UX usability & design pass (follow-up)
 Focus: usability, design, and overall look/feel of stations and UI. Station
 building features are implemented; now polish the experience. Priorities:
 - Visual design system: consistent spacing, typography, color, cards, badges,
@@ -222,8 +312,8 @@ git log --oneline -10
 
 ---
 
-**Start here:** The stack is likely still running. Reproduce the silent-output issue:
-`docker exec ownfm-liquidsoap-1 sh -c 'timeout 15 liquidsoap /tmp/testjazz.liq'` (a minimal single-file config).
-Check if `/tmp/testjazz.mp3` (mount) produces audio. If silent, investigate Liquidsoap 2.5.x
-decoder/output behavior. If audible, the issue is in the generated radio.liq or the cached
-files.
+**Start here:** Streams are now working after freeing port 8000 from MusicBrainz Picard.
+Verify the mount returns MP3:
+`curl -s --max-time 3 http://localhost:8000/dfwdrive.mp3 -o /tmp/check.mp3 && file /tmp/check.mp3`
+If it reports MPEG ADTS, Icecast/Liquidsoap are healthy. Next session should focus on
+end-to-end playback validation in the web player and Android, plus ICY now-playing metadata (M7).

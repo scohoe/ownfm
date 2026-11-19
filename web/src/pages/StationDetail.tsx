@@ -17,6 +17,7 @@ export default function StationDetail() {
   const [tracks, setTracks] = useState<Track[]>([]);
   const [idx, setIdx] = useState(0);
   const [streamUrl, setStreamUrl] = useState<string | null>(null);
+  const [liveUrl, setLiveUrl] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const [playErr, setPlayErr] = useState("");
   const [refreshing, setRefreshing] = useState(false);
@@ -39,7 +40,8 @@ export default function StationDetail() {
         setSamples(r.sample || []);
         if (s.mode === "broadcast" || s.mode === "both") {
           const st = await api<{ url: string; liveUrl?: string }>(`/api/stations/${id}/stream`);
-          setStreamUrl(st.liveUrl || st.url);
+          setStreamUrl(st.url);
+          setLiveUrl(st.liveUrl || st.url);
         }
         if (s.mode === "personal" || s.mode === "both") {
           const p = await api<{ tracks: Track[] }>(`/api/stations/${id}/personal?n=10`);
@@ -75,15 +77,18 @@ export default function StationDetail() {
   }, [sectionOrder, id]);
 
   // Auto-play the live broadcast stream (radio feel) when available.
+  // Use the same-origin frame-aligned proxy (liveUrl) for in-page playback so
+  // the media element gets a clean MP3 frame boundary and no CORS issues.
   useEffect(() => {
-    if (streamUrl && broadcastRef.current) {
+    const src = liveUrl || streamUrl;
+    if (src && broadcastRef.current) {
       setPlayErr("");
-      broadcastRef.current.src = streamUrl;
+      broadcastRef.current.src = src;
       broadcastRef.current.load();
       const p = broadcastRef.current.play();
       if (p) p.catch((e: any) => setPlayErr(e?.message || "autoplay blocked"));
     }
-  }, [streamUrl]);
+  }, [liveUrl, streamUrl]);
 
   // Personal mode: only load src when user advances; do not auto-play on mount.
   useEffect(() => {
@@ -216,8 +221,12 @@ export default function StationDetail() {
               <div className="muted" style={{ marginTop: 8, wordBreak: "break-all" }}>
                 Tune in:{" "}
                 <a href={streamUrl} target="_blank" rel="noopener noreferrer">{streamUrl}</a>
+                {" · "}
+                <button className="btn ghost sm" onClick={async () => { try { await navigator.clipboard.writeText(streamUrl); } catch {} }}>Copy link</button>
+                {" · "}
+                <Link to={`/stations/${station.id}/player`} className="btn ghost sm">Player page</Link>
               </div>
-              <audio ref={broadcastRef} controls preload="none" style={{ marginTop: 8 }} />
+              <audio ref={broadcastRef} src={(liveUrl || streamUrl) || undefined} controls preload="auto" style={{ marginTop: 8 }} onError={() => setPlayErr("stream failed to load")} onPlay={() => setPlayErr("")} />
               {playErr && <div className="warn" style={{ marginTop: 8 }}>Playback: {playErr} — click Play to start.</div>}
               <div className="row" style={{ marginTop: 10 }}>
                 <button onClick={() => { setPlayErr(""); broadcastRef.current?.play().catch((e: any) => setPlayErr(e?.message || "play failed")); }}>

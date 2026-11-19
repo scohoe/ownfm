@@ -13,8 +13,8 @@ export function openMode(): boolean {
   return config.adminPassword === "";
 }
 
-export async function issueToken(username: string): Promise<string> {
-  return new SignJWT({ sub: username, role: "admin" })
+export async function issueToken(username: string, role: string = "admin"): Promise<string> {
+  return new SignJWT({ sub: username, role })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${config.jwtTtlSec}s`)

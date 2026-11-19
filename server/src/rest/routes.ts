@@ -3,6 +3,7 @@ import { StationService } from "../stations/service.js";
 import { BroadcastService, isBroadcast, slugify } from "../broadcast/service.js";
 import { Scheduler } from "../stations/scheduler.js";
 import { ConnectionService } from "../connections/service.js";
+import { SettingsService } from "../services/settings.js";
 import { createConnector } from "../connectors/index.js";
 import { config } from "../config.js";
 import { authPreHandler, openMode } from "../auth.js";
@@ -15,8 +16,14 @@ function decodeId(id: string): string { return Buffer.from(id, "base64url").toSt
 
 export function registerRest(app: FastifyInstance, ctx: {
   stations: StationService; broadcast: BroadcastService; scheduler: Scheduler; connections: ConnectionService;
+  settings?: SettingsService;
 }) {
-  const { stations, broadcast, scheduler, connections } = ctx;
+  const { stations, broadcast, scheduler, connections, settings } = ctx;
+  const tuneInUrl = (slug: string): string => {
+    const base = settings?.get("stream").tuneInBaseUrl?.trim().replace(/\/+$/, "");
+    if (base) return `${base}/${slug}.mp3`;
+    return broadcast.mountUrl(slug);
+  };
 
   // auth for /rest: in open mode allow; else require u+p or token
   app.addHook("preHandler", async (req, reply) => {
@@ -61,7 +68,7 @@ export function registerRest(app: FastifyInstance, ctx: {
     const arr = list.map((s) => ({
       id: s.id,
       name: s.name,
-      streamUrl: broadcast.mountUrl(slugify(s.name, s.id)),
+      streamUrl: tuneInUrl(slugify(s.name, s.id)),
       homepageUrl: "",
       created: s.createdAt,
       changed: s.updatedAt,
