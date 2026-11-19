@@ -195,6 +195,24 @@ meta), Resources (status & resource monitor).
 
 ## Development
 
+### Root workspace
+
+A root-level `package.json` declares this project as an npm workspace with
+`server/` and `web/` as packages, plus shared tooling (Prettier) and repo-wide
+scripts. Install everything once from the repo root:
+
+```bash
+npm install                 # installs server + web + shared tooling
+npm run typecheck           # typecheck both workspaces
+npm test                    # run all workspace tests
+npm run build               # build both workspaces
+npm run dev:server          # run the API in dev mode
+npm run dev:web             # run the web UI in dev mode
+```
+
+You can still work per-package (`cd server && npm install`, etc.); the existing
+`server/` and `web/` manifests remain valid on their own.
+
 ### Server
 ```bash
 cd server
@@ -316,5 +334,6 @@ Contract rules for `StationRules`/`Track` schema changes: update
 
 ## License
 
-Private project; license TBD (GPL-3.0 suggested if published later).
-All rights reserved until the owner decides to publish.
+OwnFM is free software licensed under the **GNU General Public License v3.0**
+(see [LICENSE](LICENSE)). You are free to use, modify, and redistribute it under
+the terms of that license.
