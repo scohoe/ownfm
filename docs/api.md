@@ -128,7 +128,9 @@ Errors are JSON `{ "error": string | object }` with appropriate HTTP status code
 
 - Personal queue is per-listener and persisted in `play_history` for no-repeat across sessions.
 - Broadcast stations are shared timelines served by Icecast at `http://<host>:8000/<slug>.mp3`
-  (or the configured `tuneInBaseUrl`). ICY `StreamTitle` metadata is pushed on track changes.
+  (or the configured `tuneInBaseUrl`). Up to 200 pool tracks are cached locally and handed to
+  Liquidsoap with `#EXTINF` titles; ICY `StreamTitle` comes from Liquidsoap, and the server polls
+  the mount every 5s so `/nowplaying` reflects the track actually on air.
 - In-page web playback uses the same-origin `/api/stations/:id/stream/live` proxy; tune-in links
   and M3U/OpenSubsonic use the direct public mount URL.
 - Pool cache TTL: 5 minutes (`Scheduler`); invalidated on station patch/delete.

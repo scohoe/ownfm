@@ -133,6 +133,21 @@ Owner: scohoe · License proprietary (GPL-3.0 if published).
 - Added `coverUrl` to the web `Track` type so personal-mode tracks also show artwork.
 - Verified: web typecheck/build clean, Docker rebuilt, new bundle served, `nowplaying` returns a
   cover URL for the artwork.
+
+### 3.11 Full-pool playback + authoritative ICY labels (this session)
+- Root cause of "stuck on the first few tracks": `regenerate()` cached only `pool.slice(0, 8)` and
+  the m3u had 8 entries, so Liquidsoap looped those 8 forever (pool actually has 148 tracks).
+  Now caches up to 200 tracks with a short inter-download delay; verified 148/148 cached and in
+  `/playlists/dfwdrive.m3u`.
+- Root cause of wrong labels: `/nowplaying` was a server-side time estimate that drifted whenever
+  Liquidsoap skipped/restarted. Now the m3u carries `#EXTINF:<sec>,<artist> - <title>` lines so
+  Liquidsoap attaches real metadata, and the server polls the mount with `Icy-MetaData: 1` every
+  5s to read the actual `StreamTitle`. The estimate is only a fallback.
+- Liquidsoap HTML-escapes ICY metadata (`How It&#8217;s Done`); added entity decoding in
+  `findTrackByIcyTitle()` (exported) with 4 regression tests. Verified live: mount StreamTitle and
+  `/nowplaying` now agree (e.g. `LISA - Elastigirl`, index 1 of 148).
+- Removed the old server-driven admin-API metadata push (it overwrote Liquidsoap's real metadata).
+- Server typecheck + 34 tests pass; Docker rebuilt.
 - Ran server tests (30 passing) and web typecheck/build (clean); rebuilt Docker; verified mount.
 
 ## 4. Resolved: Liquidsoap silent output

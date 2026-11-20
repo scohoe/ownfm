@@ -20,11 +20,55 @@ export function isBroadcast(station: Station): boolean {
   return station.mode === "broadcast" || station.mode === "both";
 }
 
+/** How much of a station's pool to cache locally and hand to Liquidsoap. */
+const CACHE_TRACK_LIMIT = 200;
+/** Pause between cache downloads to avoid hammering media servers. */
+const CACHE_DELAY_MS = 50;
+
+/** EXTINF line gives Liquidsoap a real title for each track (surfaced as ICY metadata). */
+function extInf(t: Track): string {
+  const clean = (v: unknown) => String(v ?? "").replace(/[\r\n]+/g, " ").trim();
+  const artist = clean(t.artist);
+  const title = clean(t.title);
+  const label = artist && title ? `${artist} - ${title}` : (title || artist || "Unknown");
+  return `#EXTINF:${Math.max(0, Math.round(t.durationSec || 0))},${label}`;
+}
+
+function decodeEntities(s: string): string {
+  return s
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
+    .replace(/&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&");
+}
+
+function normalizeTitle(s: string): string {
+  return decodeEntities(s)
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/^streamtitle\s*=\s*['"]?|['"]?$/g, "")
+    .trim();
+}
+
+/** Match an ICY StreamTitle to a track. Liquidsoap HTML-escapes metadata, so decode it first. */
+export function findTrackByIcyTitle(tracks: Track[], title: string): number {
+  const target = normalizeTitle(title);
+  return tracks.findIndex((t) =>
+    normalizeTitle(`${t.artist ?? ""} - ${t.title ?? ""}`) === target ||
+    normalizeTitle(t.title ?? "") === target
+  );
+}
+
 export class BroadcastService {
   private timer: NodeJS.Timeout | null = null;
   private metadataTimer: NodeJS.Timeout | null = null;
   private nowPlayingState = new Map<string, { tracks: Track[]; startedAt: string }>();
-  private lastMetadata = new Map<string, string>();
+  /** Authoritative current track, read from Icecast's ICY metadata (what Liquidsoap is actually playing). */
+  private icyNowPlaying = new Map<string, { title: string; since: number }>();
 
   constructor(
     private stations: StationService,
@@ -56,11 +100,11 @@ export class BroadcastService {
       // Tests / no-cache mode: emit remote (proxied) URLs, original M1 behaviour.
       const batch = pool.slice(0, 200);
       playedTracks = batch;
-      for (const t of batch) lines.push(t.playUrl);
+      for (const t of batch) lines.push(extInf(t), t.playUrl);
     } else {
       // Cache tracks locally so Liquidsoap plays files from disk instead of
       // fetching from remote media servers (which can time out / get rate-limited).
-      const batch = pool.slice(0, 8);
+      const batch = pool.slice(0, CACHE_TRACK_LIMIT);
       playedTracks = batch;
       const cacheDir = join(this.playlistDir, "cache", slug);
       mkdirSync(cacheDir, { recursive: true });
@@ -81,15 +125,15 @@ export class BroadcastService {
             ws.end();
             await new Promise<void>((resolve, reject) => { ws.on("finish", () => resolve()); ws.on("error", reject); });
           }
-          lines.push(file);
+          lines.push(extInf(t), file);
         } catch (e) {
           console.warn(`[broadcast] cache failed for ${t.id}:`, (e as Error).message);
           // fall back to proxied remote URL
           const proxied = `${config.serverInternalUrl}/api/proxy/stream?url=${encodeURIComponent(t.playUrl)}`;
-          lines.push(proxied);
+          lines.push(extInf(t), proxied);
         }
         // small delay to avoid rate-limiting the media server
-        await new Promise((r) => setTimeout(r, 300));
+        await new Promise((r) => setTimeout(r, CACHE_DELAY_MS));
       }
     }
     const path = this.playlistPath(slug);
@@ -118,16 +162,14 @@ export class BroadcastService {
     } catch (e) {
       console.warn("[broadcast] regenerateEngineConfig failed:", (e as Error).message);
     }
-    const trackCount = lines.length - 2;
-    // track current-track state for now-playing metadata; preserve startedAt
-    // when the track list is unchanged so playback position/metadata don't reset.
+    const trackCount = playedTracks.length;
+    // Track order for fallback position estimates; preserve startedAt when the
+    // list is unchanged. The authoritative track now comes from ICY metadata.
     const prev = this.nowPlayingState.get(station.id);
     const sameTracks = !!prev && prev.tracks.length === playedTracks.length
       && prev.tracks.every((t, i) => t.key === playedTracks[i]?.key);
     const startedAt = sameTracks && prev ? prev.startedAt : new Date().toISOString();
     this.nowPlayingState.set(station.id, { tracks: playedTracks, startedAt });
-    // push initial ICY metadata to the mount (best effort)
-    this.pushMetadata(station).catch(() => {});
     return { slug, trackCount, path };
   }
 
@@ -189,23 +231,58 @@ export class BroadcastService {
     if (liqChanged) writeFileSync(liqPath, liqContent, "utf8");
   }
 
-  async pushMetadata(station: Station): Promise<void> {
+  /** Read the first ICY metadata block from the live mount. Liquidsoap sends
+   *  the real title of the file it is playing (from the m3u EXTINF entry). */
+  async pollIcyMetadata(station: Station): Promise<void> {
     if (!isBroadcast(station)) return;
-    const np = this.nowPlaying(station);
-    const track = np.track;
-    if (!track) return;
-    const key = `${track.artist ?? ""}::${track.title ?? ""}`;
-    if (this.lastMetadata.get(station.id) === key) return;
     const slug = slugify(station.name, station.id);
-    const song = `${track.artist ?? ""} - ${track.title ?? ""}`.trim();
-    if (!song || song === "-") return;
-    const url = `${config.icecastInternalUrl}/admin/metadata?mount=/${slug}.mp3&mode=updinfo&song=${encodeURIComponent(song)}`;
+    let res: Response;
     try {
-      const auth = "Basic " + Buffer.from(`admin:${config.icecastAdminPassword}`).toString("base64");
-      const res = await fetch(url, { headers: { Authorization: auth } });
-      if (res.ok) this.lastMetadata.set(station.id, key);
+      res = await fetch(`${config.icecastInternalUrl}/${slug}.mp3`, {
+        headers: { "Icy-MetaData": "1" },
+        signal: AbortSignal.timeout(4000),
+      });
     } catch {
-      // best effort; Icecast may be unreachable (tests)
+      return;
+    }
+    const metaint = Number(res.headers.get("icy-metaint") || 0);
+    if (!res.ok || !res.body || !metaint) {
+      try { await res.body?.cancel(); } catch {}
+      return;
+    }
+    const reader = res.body.getReader();
+    let buf = new Uint8Array(0);
+    const need = (n: number) => {
+      const append = async (): Promise<boolean> => {
+        const { done, value } = await reader.read();
+        if (done) return false;
+        const next = new Uint8Array(buf.length + value.length);
+        next.set(buf);
+        next.set(value, buf.length);
+        buf = next;
+        return true;
+      };
+      return (async () => {
+        while (buf.length < n) if (!(await append())) return false;
+        return true;
+      })();
+    };
+    try {
+      if (!(await need(metaint + 1))) return;
+      const metaLen = buf[metaint] * 16;
+      if (!metaLen || !(await need(metaint + 1 + metaLen))) return;
+      const meta = Buffer.from(buf.subarray(metaint + 1, metaint + 1 + metaLen)).toString("utf8");
+      const match = /StreamTitle\s*=\s*'([^']*)'/i.exec(meta);
+      const title = match?.[1]?.trim();
+      if (!title) return;
+      const prev = this.icyNowPlaying.get(station.id);
+      if (prev?.title !== title) {
+        this.icyNowPlaying.set(station.id, { title, since: Date.now() });
+      }
+    } catch {
+      // Icecast may close the probing connection; ignore.
+    } finally {
+      try { await reader.cancel(); } catch {}
     }
   }
 
@@ -213,10 +290,10 @@ export class BroadcastService {
     if (this.metadataTimer) return;
     const tick = () => {
       const stations = this.stations.list().filter(isBroadcast);
-      for (const s of stations) this.pushMetadata(s).catch(() => {});
+      for (const s of stations) this.pollIcyMetadata(s).catch(() => {});
     };
     tick();
-    this.metadataTimer = setInterval(tick, 15000);
+    this.metadataTimer = setInterval(tick, 5000);
   }
 
   stopMetadataUpdater(): void {
@@ -232,6 +309,25 @@ export class BroadcastService {
       return { track: null, index: -1, positionSec: 0, totalSec: 0, startedAt: null, tracks: [] };
     }
     const total = state.tracks.reduce((s, t) => s + (t.durationSec || 0), 0);
+
+    // Prefer what Icecast says is on air (from Liquidsoap) over a time estimate.
+    const icy = this.icyNowPlaying.get(station.id);
+    if (icy && Date.now() - icy.since < 120000) {
+      const idx = findTrackByIcyTitle(state.tracks, icy.title);
+      if (idx >= 0) {
+        const t = state.tracks[idx];
+        const pos = Math.max(0, (Date.now() - icy.since) / 1000);
+        return {
+          track: t,
+          index: idx,
+          positionSec: t.durationSec ? Math.min(pos, t.durationSec) : pos,
+          totalSec: total,
+          startedAt: state.startedAt,
+          tracks: state.tracks,
+        };
+      }
+    }
+
     if (total <= 0) {
       return { track: state.tracks[0], index: 0, positionSec: 0, totalSec: 0, startedAt: state.startedAt, tracks: state.tracks };
     }
