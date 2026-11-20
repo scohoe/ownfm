@@ -55,7 +55,9 @@ are authenticated here first (legacy env admin is a fallback).
 - `POST /api/stations/from-preset` body `{ presetId, name?, mode?, description? }` → `Station` (201)
 - `GET /api/stations/:id/personal?n=10` → `{ station, listener, tracks: Track[] }` endless queue
 - `GET /api/stations/:id/stream` → `{ url, liveUrl, mount, slug }` (broadcast only)
-- `GET /api/stations/:id/stream/live` → proxied Icecast MP3 (frame-aligned, browser-playable, public)
+- `GET /api/stations/:id/stream/live` → proxied Icecast MP3 (public). Without `Icy-MetaData: 1`
+  it is frame-aligned audio for browsers; with that header it forwards the mount's ICY metadata
+  blocks and `icy-metaint`/`icy-name` headers so media players show the current track.
 - `GET /api/stations/:id/nowplaying` → `{ track, index, positionSec, totalSec, startedAt, tracks }`
 - `POST /api/stations/:id/broadcast/refresh` → `{ slug, trackCount, path }`
 - `GET /api/stations/:id/m3u` → M3U playlist (broadcast mount URL or personal pool URLs)

@@ -457,20 +457,34 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     if (!isBroadcast(s)) return reply.code(400).send({ error: "station is not a broadcast station" });
     const slug = slugify(s.name, s.id);
     const upstream = `${config.icecastInternalUrl}/${slug}.mp3`;
+    // Players that support ICY ask for it; forward the mount's metadata blocks
+    // verbatim so they show the current track. Browsers don't ask, so they get
+    // clean frame-aligned audio without metadata bytes mixed into the decode.
+    const wantsIcy = String(req.headers["icy-metadata"] ?? "") === "1";
     let res: Response;
     try {
-      res = await fetch(upstream);
+      res = await fetch(upstream, wantsIcy ? { headers: { "Icy-MetaData": "1" } } : undefined);
     } catch (e) {
       return reply.code(502).send({ error: (e as Error).message });
     }
     if (!res.ok || !res.body) return reply.code(502).send({ error: `upstream ${res.status}` });
-    reply.raw.writeHead(200, {
+    const upstreamMetaint = Number(res.headers.get("icy-metaint") || 0);
+    const passIcy = wantsIcy && upstreamMetaint > 0;
+    const headers: Record<string, string> = {
       "Content-Type": "audio/mpeg",
       "Cache-Control": "no-cache, no-store",
       "Connection": "keep-alive",
       "Accept-Ranges": "none",
       "Access-Control-Allow-Origin": "*",
-    });
+    };
+    if (passIcy) {
+      headers["icy-metaint"] = String(upstreamMetaint);
+      for (const h of ["icy-name", "icy-br", "icy-description", "icy-genre", "ice-audio-info", "icy-pub"]) {
+        const v = res.headers.get(h);
+        if (v) headers[h] = v;
+      }
+    }
+    reply.raw.writeHead(200, headers);
     const reader = res.body.getReader();
     let buf = Buffer.alloc(0);
     let aligned = false;
@@ -481,6 +495,11 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
         const { done, value } = await reader.read();
         if (done) break;
         const chunk = Buffer.from(value);
+        if (passIcy) {
+          // Keep upstream ICY layout (audio + metadata blocks) exactly intact.
+          reply.raw.write(chunk);
+          continue;
+        }
         if (!aligned) {
           buf = Buffer.concat([buf, chunk]);
           let idx = -1;

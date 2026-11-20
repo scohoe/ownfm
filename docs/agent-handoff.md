@@ -148,6 +148,14 @@ Owner: scohoe · License proprietary (GPL-3.0 if published).
   `/nowplaying` now agree (e.g. `LISA - Elastigirl`, index 1 of 148).
 - Removed the old server-driven admin-API metadata push (it overwrote Liquidsoap's real metadata).
 - Server typecheck + 34 tests pass; Docker rebuilt.
+
+### 3.12 ICY metadata through the live proxy (this session)
+- Some players showed no track info because `/api/stations/:id/stream/live` strips ICY metadata.
+  The proxy now accepts `Icy-MetaData: 1`, requests it from Icecast, passes metadata blocks through
+  verbatim and forwards `icy-metaint`, `icy-name`, `icy-br` etc. Requests without that header still
+  get clean frame-aligned audio (no metadata bytes to corrupt browser decoding).
+- Verified: proxy with `Icy-MetaData: 1` returns `icy-metaint: 16000` and a real `StreamTitle`;
+  without it, no `icy-metaint`. Server typecheck + 34 tests pass; Docker rebuilt.
 - Ran server tests (30 passing) and web typecheck/build (clean); rebuilt Docker; verified mount.
 
 ## 4. Resolved: Liquidsoap silent output
