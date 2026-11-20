@@ -23,7 +23,7 @@ export function isBroadcast(station: Station): boolean {
 /** How much of a station's pool to cache locally and hand to Liquidsoap. */
 const CACHE_TRACK_LIMIT = 200;
 /** Pause between cache downloads to avoid hammering media servers. */
-const CACHE_DELAY_MS = 50;
+const CACHE_DELAY_MS = 25;
 
 /** EXTINF line gives Liquidsoap a real title for each track (surfaced as ICY metadata). */
 function extInf(t: Track): string {
@@ -119,12 +119,13 @@ export class BroadcastService {
       playedTracks = batch;
       const cacheDir = join(this.playlistDir, "cache", slug);
       mkdirSync(cacheDir, { recursive: true });
+      const deadline = Date.now() + 45000;
       for (const t of batch) {
         const file = join(cacheDir, `${t.id}.mp3`);
-        // download if not cached
+        // download if not cached (and within time budget)
         try {
-          if (!existsSync(file)) {
-            const res = await fetch(t.playUrl);
+          if (!existsSync(file) && Date.now() < deadline) {
+            const res = await fetch(t.playUrl, { signal: AbortSignal.timeout(10000) });
             if (!res.ok || !res.body) throw new Error(`fetch ${res.status}`);
             const ws = createWriteStream(file);
             const reader = res.body.getReader();
@@ -136,7 +137,12 @@ export class BroadcastService {
             ws.end();
             await new Promise<void>((resolve, reject) => { ws.on("finish", () => resolve()); ws.on("error", reject); });
           }
-          lines.push(extInf(t), file);
+          if (existsSync(file)) {
+            lines.push(extInf(t), file);
+          } else {
+            const proxied = `${config.serverInternalUrl}/api/proxy/stream?url=${encodeURIComponent(t.playUrl)}`;
+            lines.push(extInf(t), proxied);
+          }
         } catch (e) {
           console.warn(`[broadcast] cache failed for ${t.id}:`, (e as Error).message);
           // fall back to proxied remote URL
