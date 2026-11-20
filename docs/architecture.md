@@ -3,6 +3,16 @@
 > Companion to [plan.md](plan.md) §3. This doc expands the runtime architecture,
 > data flow, and component responsibilities.
 
+## Contents
+
+- [Overview](#overview)
+- [Component responsibilities](#component-responsibilities)
+- [Data flow](#data-flow)
+- [Storage](#storage)
+- [Networking](#networking)
+- [Security](#security)
+- [Extensibility](#extensibility)
+
 ## Overview
 
 OwnFM is a self-hosted application with three runtime surfaces:

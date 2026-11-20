@@ -3,6 +3,18 @@
 Stations are defined by `StationRules` (see [schema.md](schema.md)). This guide
 shows how to build effective rules.
 
+## Contents
+
+- [Basic structure](#basic-structure)
+- [Rule types](#rule-types)
+- [Combining rules](#combining-rules)
+- [Weights](#weights)
+- [Group caps](#group-caps)
+- [Pool-size guardrail](#pool-size-guardrail)
+- [Presets](#presets)
+- [Preview before saving](#preview-before-saving)
+- [Tips](#tips)
+
 ## Basic structure
 
 ```json

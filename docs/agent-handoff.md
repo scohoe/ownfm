@@ -265,3 +265,9 @@ git log --oneline -10
 - `docs/schema.md`, `docs/plan.md`, `docs/testing-working-model.md`, `docs/m3u-tuner.md`.
 - `.github/workflows/ci.yml` — CI definition.
 - `docker-compose.yml` — full stack.
+---
+
+**Start here:** Read §11 (Next work) and the milestone table (§2). The broadcast
+silent-output issue is resolved (mksafe). Current focus: Android standalone mode
+(M6b) and M7 (Emby, dayparting, ICY, idents). Docs are in `docs/`; keep
+`docs/schema.md` in sync on any schema change.

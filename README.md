@@ -32,6 +32,7 @@ decades, custom mixes with weights — then runs them 24/7 in two modes:
 - [Integrations (M5)](#integrations-m5)
 - [Milestone status](#milestone-status)
 - [Troubleshooting](#troubleshooting)
+- [FAQ](#faq)
 - [Contributing](#contributing)
 - [License](#license)
 
@@ -317,6 +318,17 @@ Full reference: [docs/api.md](docs/api.md). Quick summary:
 - **`localhost` inside container ≠ host**: use LAN IP / `host.docker.internal`.
 - **Fastify 400 on empty bodies**: omit `Content-Type` when no body.
 - **Web bundle caching**: hard-refresh after rebuild.
+
+## FAQ
+
+See [docs/faq.md](docs/faq.md) for common questions (setup, stations, clients,
+Android). Highlights:
+
+- **Pool is empty / no-repeat auto-capped** — widen rules; see
+  [docs/station-rules.md](docs/station-rules.md).
+- **Broadcast silence** — media server must be reachable from the `liquidsoap`
+  container; see [docs/testing-working-model.md](docs/testing-working-model.md).
+- **401 on `/rest`** — set `ADMIN_PASSWORD` or leave empty for open dev mode.
 
 ## Contributing
 

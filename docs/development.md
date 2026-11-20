@@ -1,5 +1,20 @@
 # OwnFM — Development guide
 
+## Contents
+
+- [Prerequisites](#prerequisites)
+- [Repository](#repository)
+- [Server development](#server-development)
+- [Web development](#web-development)
+- [Android development](#android-development)
+- [Engine development](#engine-development)
+- [Testing conventions](#testing-conventions)
+- [Adding a connector](#adding-a-connector)
+- [Adding a station rule type](#adding-a-station-rule-type)
+- [Code style](#code-style)
+- [Debugging](#debugging)
+- [Useful commands](#useful-commands)
+
 ## Prerequisites
 
 - Node.js ≥ 22.5

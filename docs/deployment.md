@@ -1,5 +1,17 @@
 # OwnFM — Deployment guide
 
+## Contents
+
+- [Docker Compose (recommended)](#docker-compose-recommended)
+- [Production checklist](#production-checklist)
+- [Environment variables](#environment-variables)
+- [Reverse proxy example (Caddy)](#reverse-proxy-example-caddy)
+- [Updating](#updating)
+- [Tear down](#tear-down)
+- [Standalone (dev, no Docker)](#standalone-dev-no-docker)
+- [CI](#ci)
+- [Backups](#backups)
+
 ## Docker Compose (recommended)
 
 ```bash
