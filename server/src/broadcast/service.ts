@@ -48,6 +48,7 @@ function decodeEntities(s: string): string {
 
 function normalizeTitle(s: string): string {
   return decodeEntities(s)
+    .normalize("NFKC")
     .toLowerCase()
     .replace(/\s+/g, " ")
     .replace(/^streamtitle\s*=\s*['"]?|['"]?$/g, "")
@@ -57,10 +58,20 @@ function normalizeTitle(s: string): string {
 /** Match an ICY StreamTitle to a track. Liquidsoap HTML-escapes metadata, so decode it first. */
 export function findTrackByIcyTitle(tracks: Track[], title: string): number {
   const target = normalizeTitle(title);
-  return tracks.findIndex((t) =>
+  // Direct match on "artist - title" or title alone.
+  let idx = tracks.findIndex((t) =>
     normalizeTitle(`${t.artist ?? ""} - ${t.title ?? ""}`) === target ||
     normalizeTitle(t.title ?? "") === target
   );
+  if (idx >= 0) return idx;
+  // Fallback: match on the title portion after " - " if present, in case the
+  // source title uses a different artist separator or omits the artist.
+  if (target.includes(" - ")) {
+    const titlePart = target.split(" - ").slice(1).join(" - ").trim();
+    idx = tracks.findIndex((t) => normalizeTitle(t.title ?? "") === titlePart);
+    if (idx >= 0) return idx;
+  }
+  return -1;
 }
 
 export class BroadcastService {
@@ -236,6 +247,36 @@ export class BroadcastService {
   async pollIcyMetadata(station: Station): Promise<void> {
     if (!isBroadcast(station)) return;
     const slug = slugify(station.name, station.id);
+    const mount = `/${slug}.mp3`;
+
+    // Prefer Icecast's admin stats: they report the source's CURRENT title without
+    // the burst-buffer staleness that affects ICY stream polling.
+    try {
+      const auth = Buffer.from(`admin:${config.icecastAdminPassword}`).toString("base64");
+      const res = await fetch(`${config.icecastInternalUrl}/admin/stats`, {
+        headers: { Authorization: `Basic ${auth}` },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (res.ok) {
+        const xml = await res.text();
+        const mountRe = new RegExp(`<source[^>]*mount=["']${mount.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&")}["'][^>]*>([\\s\\S]*?)</source>`, "i");
+        const blockMatch = mountRe.exec(xml);
+        const block = blockMatch ? blockMatch[1] : xml;
+        const titleMatch = /<title>([^<]*)<\/title>/i.exec(block);
+        const title = titleMatch?.[1]?.trim();
+        if (title) {
+          const prev = this.icyNowPlaying.get(station.id);
+          if (prev?.title !== title) {
+            this.icyNowPlaying.set(station.id, { title, since: Date.now() });
+          }
+          return;
+        }
+      }
+    } catch {
+      // fall through to ICY stream parsing
+    }
+
+    // Fallback: parse the first ICY metadata block from the live mount.
     let res: Response;
     try {
       res = await fetch(`${config.icecastInternalUrl}/${slug}.mp3`, {
@@ -293,7 +334,7 @@ export class BroadcastService {
       for (const s of stations) this.pollIcyMetadata(s).catch(() => {});
     };
     tick();
-    this.metadataTimer = setInterval(tick, 5000);
+    this.metadataTimer = setInterval(tick, 3000);
   }
 
   stopMetadataUpdater(): void {
@@ -312,7 +353,7 @@ export class BroadcastService {
 
     // Prefer what Icecast says is on air (from Liquidsoap) over a time estimate.
     const icy = this.icyNowPlaying.get(station.id);
-    if (icy && Date.now() - icy.since < 120000) {
+    if (icy && Date.now() - icy.since < 60000) {
       const idx = findTrackByIcyTitle(state.tracks, icy.title);
       if (idx >= 0) {
         const t = state.tracks[idx];

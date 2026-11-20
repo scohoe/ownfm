@@ -27,3 +27,8 @@
 - [ ] RDS metadata (M7).
 - [ ] Top-of-hour idents (M7).
 - [ ] Android M6b remaining parity (connected-mode UI implemented; standalone/scheduler/TV UX still open).
+
+## Broadcast metadata (2026-11-20)
+- [x] pollIcyMetadata now reads Icecast admin stats (current source title) instead of the first ICY block, fixing stale/wrong track labels caused by Icecast burst buffer.
+- [x] Poll interval reduced to 3s; /nowplaying staleness window 60s.
+- [x] indTrackByIcyTitle now normalizes unicode (NFKC) and falls back to title-only matching.

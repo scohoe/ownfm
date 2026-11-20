@@ -78,6 +78,12 @@ Web player + Android app (phone/TV), standalone or connected.
 - Cache limit raised from 8 to **200** tracks (`CACHE_TRACK_LIMIT`); `dfwdrive` has 148 pool tracks
   and all 148 are cached and present in the m3u (previously only 8 looped forever).
 - Regression tests: `server/tests/broadcast-icy.test.ts` (4 cases).
+- **2026-11-20 fix:** ICY polling read the first metadata block of a freshly opened Icecast
+  connection, which describes a track from Icecast's burst buffer (seconds stale), causing
+  `/nowplaying` to lag or show the wrong track. `pollIcyMetadata` now reads the current source
+  title from Icecast admin stats (`/admin/stats`) every 3s, with ICY-stream parsing as fallback.
+  `findTrackByIcyTitle` gained NFKC normalization and a title-only fallback. Admin title and
+  `/nowplaying` now agree across track changes (verified through a full transition).
 
 ### 3.6 Validation performed
 - Server: `npm run typecheck` clean; `npm test` — **7 files / 34 tests passing**.
@@ -151,7 +157,9 @@ Station id currently used: `b12d9981-1e4f-4006-90f3-174e1f0edef9` (`Dfwdrive`, P
 6. Port 8000 conflicts with MusicBrainz Picard — **do not run Picard while testing**; check `Get-NetTCPConnection -LocalPort 8000`.
 7. Web bundle caching: hard-refresh after rebuild.
 8. `tuneInBaseUrl` must be the **Icecast** address (port 8000), never the web app origin (4550).
-9. ICY metadata is only delivered to clients that send `Icy-MetaData: 1`. Many browsers/players
+9. ICY metadata is only delivered to clients that send `Icy-MetaData: 1`. The web UI
+   shows the track from `/nowplaying` (polled every 3s) instead, so browsers still track
+   changes even without in-stream metadata. Many browsers/players
    don't; the web UI shows the track from `/nowplaying` instead.
 10. Liquidsoap HTML-escapes ICY titles (`&#8217;`) — decoding is implemented, but other odd
     encodings/separators could still break title matching.
