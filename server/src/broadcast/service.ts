@@ -55,6 +55,14 @@ function normalizeTitle(s: string): string {
     .trim();
 }
 
+/** Looser normalization used as a fallback for punctuation/whitespace differences. */
+function looseTitle(s: string): string {
+  return normalizeTitle(s)
+    .replace(/[^\p{L}\p{N} ]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /** Match an ICY StreamTitle to a track. Liquidsoap HTML-escapes metadata, so decode it first. */
 export function findTrackByIcyTitle(tracks: Track[], title: string): number {
   const target = normalizeTitle(title);
@@ -69,6 +77,18 @@ export function findTrackByIcyTitle(tracks: Track[], title: string): number {
   if (target.includes(" - ")) {
     const titlePart = target.split(" - ").slice(1).join(" - ").trim();
     idx = tracks.findIndex((t) => normalizeTitle(t.title ?? "") === titlePart);
+    if (idx >= 0) return idx;
+  }
+  // Loose fallback: ignore punctuation differences (smart quotes, dashes, etc.).
+  const looseTarget = looseTitle(title);
+  idx = tracks.findIndex((t) =>
+    looseTitle(`${t.artist ?? ""} - ${t.title ?? ""}`) === looseTarget ||
+    looseTitle(t.title ?? "") === looseTarget
+  );
+  if (idx >= 0) return idx;
+  if (looseTarget.includes(" - ")) {
+    const titlePart = looseTarget.split(" - ").slice(1).join(" - ").trim();
+    idx = tracks.findIndex((t) => looseTitle(t.title ?? "") === titlePart);
     if (idx >= 0) return idx;
   }
   return -1;
@@ -267,15 +287,19 @@ export class BroadcastService {
         const xml = await res.text();
         const mountRe = new RegExp(`<source[^>]*mount=["']${mount.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&")}["'][^>]*>([\\s\\S]*?)</source>`, "i");
         const blockMatch = mountRe.exec(xml);
-        const block = blockMatch ? blockMatch[1] : xml;
-        const titleMatch = /<title>([^<]*)<\/title>/i.exec(block);
-        const title = titleMatch?.[1]?.trim();
-        if (title) {
-          const prev = this.icyNowPlaying.get(station.id);
-          if (prev?.title !== title) {
-            this.icyNowPlaying.set(station.id, { title, since: Date.now() });
+        // Only trust a title that came from THIS mount's <source> block.
+        // Falling back to the whole document risks picking up a different mount
+        // or the server-level title and showing the wrong track.
+        if (blockMatch) {
+          const titleMatch = /<title>([^<]*)<\/title>/i.exec(blockMatch[1]);
+          const title = titleMatch?.[1]?.trim();
+          if (title) {
+            const prev = this.icyNowPlaying.get(station.id);
+            if (prev?.title !== title) {
+              this.icyNowPlaying.set(station.id, { title, since: Date.now() });
+            }
+            return;
           }
-          return;
         }
       }
     } catch {

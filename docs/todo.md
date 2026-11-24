@@ -32,3 +32,5 @@
 - [x] pollIcyMetadata now reads Icecast admin stats (current source title) instead of the first ICY block, fixing stale/wrong track labels caused by Icecast burst buffer.
 - [x] Poll interval reduced to 3s; /nowplaying staleness window 60s.
 - [x] indTrackByIcyTitle now normalizes unicode (NFKC) and falls back to title-only matching.
+- [x] Admin-stats parsing now only trusts the matching mount's `<source>` block (no cross-mount/global title fallback).
+- [x] findTrackByIcyTitle gained a loose punctuation/whitespace fallback for smart quotes and other separator differences.
