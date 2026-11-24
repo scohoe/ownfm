@@ -1,0 +1,62 @@
+{
+  "$schema": "https://docs.page/schema.json",
+  "name": "OwnFM",
+  "description": "Documentation for OwnFM — 24/7 personal radio stations built from your own media server.",
+  "logo": {
+    "light": "/docs/assets/logo.svg",
+    "dark": "/docs/assets/logo.svg"
+  },
+  "favicon": "/docs/assets/logo.svg",
+  "theme": {
+    "primary": "#ffb454",
+    "backgroundLight": "#fffdf8",
+    "backgroundDark": "#080b13"
+  },
+  "header": {
+    "showName": true,
+    "links": [
+      {
+        "title": "GitHub",
+        "href": "https://github.com/scohoe/ownfm"
+      }
+    ]
+  },
+  "sidebar": [
+    {
+      "group": "Getting Started",
+      "icon": "rocket",
+      "pages": [
+        { "title": "Introduction", "href": "/", "icon": "house" },
+        { "title": "Deployment", "href": "/deployment", "icon": "container" },
+        { "title": "Development", "href": "/development", "icon": "code" }
+      ]
+    },
+    {
+      "group": "Core Concepts",
+      "icon": "book",
+      "pages": [
+        { "title": "Architecture", "href": "/architecture", "icon": "diagram-project" },
+        { "title": "Data model", "href": "/schema", "icon": "database" },
+        { "title": "Station rules", "href": "/station-rules", "icon": "sliders" }
+      ]
+    },
+    {
+      "group": "Reference",
+      "icon": "circle-info",
+      "pages": [
+        { "title": "HTTP API", "href": "/api", "icon": "plug" },
+        { "title": "M3U tuner setup", "href": "/m3u-tuner", "icon": "radio" }
+      ]
+    }
+  ],
+  "content": {
+    "headerDepth": 3,
+    "zoomImages": true
+  },
+  "social": {
+    "github": "https://github.com/scohoe/ownfm"
+  },
+  "mcp": {
+    "enabled": true
+  }
+}
