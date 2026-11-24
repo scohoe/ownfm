@@ -37,6 +37,7 @@
       "pages": [
         { "title": "Architecture", "href": "/architecture", "icon": "diagram-project" },
         { "title": "Data model", "href": "/schema", "icon": "database" },
+        { "title": "Database schema", "href": "/database", "icon": "table" },
         { "title": "Station rules", "href": "/station-rules", "icon": "sliders" }
       ]
     },
@@ -45,7 +46,8 @@
       "icon": "circle-info",
       "pages": [
         { "title": "HTTP API", "href": "/api", "icon": "plug" },
-        { "title": "M3U tuner setup", "href": "/m3u-tuner", "icon": "radio" }
+        { "title": "M3U tuner setup", "href": "/m3u-tuner", "icon": "radio" },
+        { "title": "FAQ", "href": "/faq", "icon": "circle-question" }
       ]
     }
   ],
