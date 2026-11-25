@@ -34,3 +34,5 @@
 - [x] indTrackByIcyTitle now normalizes unicode (NFKC) and falls back to title-only matching.
 - [x] Admin-stats parsing now only trusts the matching mount's `<source>` block (no cross-mount/global title fallback).
 - [x] findTrackByIcyTitle gained a loose punctuation/whitespace fallback for smart quotes and other separator differences.
+- [x] ICY state now tracks `lastSeen` separately from track start; staleness window reduced to 15s based on last poll (fixes track drift after 60s).
+- [x] Admin-stats titles are double-decoded to handle `&amp;#8217;`-style double encoding.

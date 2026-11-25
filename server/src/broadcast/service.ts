@@ -34,7 +34,7 @@ function extInf(t: Track): string {
   return `#EXTINF:${Math.max(0, Math.round(t.durationSec || 0))},${label}`;
 }
 
-function decodeEntities(s: string): string {
+function decodeEntitiesOnce(s: string): string {
   return s
     .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
     .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
@@ -44,6 +44,18 @@ function decodeEntities(s: string): string {
     .replace(/&gt;/g, ">")
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&");
+}
+
+function decodeEntities(s: string): string {
+  // Icecast admin stats double-escape entities (e.g. &amp;#8217;), so decode
+  // repeatedly until the string stops changing.
+  let prev = s;
+  let cur = decodeEntitiesOnce(s);
+  while (cur !== prev) {
+    prev = cur;
+    cur = decodeEntitiesOnce(cur);
+  }
+  return cur;
 }
 
 function normalizeTitle(s: string): string {
@@ -99,7 +111,7 @@ export class BroadcastService {
   private metadataTimer: NodeJS.Timeout | null = null;
   private nowPlayingState = new Map<string, { tracks: Track[]; startedAt: string }>();
   /** Authoritative current track, read from Icecast's ICY metadata (what Liquidsoap is actually playing). */
-  private icyNowPlaying = new Map<string, { title: string; since: number }>();
+  private icyNowPlaying = new Map<string, { title: string; since: number; lastSeen: number }>();
 
   constructor(
     private stations: StationService,
@@ -295,8 +307,13 @@ export class BroadcastService {
           const title = titleMatch?.[1]?.trim();
           if (title) {
             const prev = this.icyNowPlaying.get(station.id);
+            const now = Date.now();
             if (prev?.title !== title) {
-              this.icyNowPlaying.set(station.id, { title, since: Date.now() });
+              this.icyNowPlaying.set(station.id, { title, since: now, lastSeen: now });
+            } else if (prev) {
+              this.icyNowPlaying.set(station.id, { title: prev.title, since: prev.since, lastSeen: now });
+            } else {
+              this.icyNowPlaying.set(station.id, { title, since: now, lastSeen: now });
             }
             return;
           }
@@ -347,8 +364,13 @@ export class BroadcastService {
       const title = match?.[1]?.trim();
       if (!title) return;
       const prev = this.icyNowPlaying.get(station.id);
+      const now = Date.now();
       if (prev?.title !== title) {
-        this.icyNowPlaying.set(station.id, { title, since: Date.now() });
+        this.icyNowPlaying.set(station.id, { title, since: now, lastSeen: now });
+      } else if (prev) {
+        this.icyNowPlaying.set(station.id, { title: prev.title, since: prev.since, lastSeen: now });
+      } else {
+        this.icyNowPlaying.set(station.id, { title, since: now, lastSeen: now });
       }
     } catch {
       // Icecast may close the probing connection; ignore.
@@ -383,7 +405,9 @@ export class BroadcastService {
 
     // Prefer what Icecast says is on air (from Liquidsoap) over a time estimate.
     const icy = this.icyNowPlaying.get(station.id);
-    if (icy && Date.now() - icy.since < 60000) {
+    // Keep using the last ICY title as long as the poller is still alive (lastSeen
+    // fresh). `since` only marks when the current track started, for position.
+    if (icy && Date.now() - icy.lastSeen < 15000) {
       const idx = findTrackByIcyTitle(state.tracks, icy.title);
       if (idx >= 0) {
         const t = state.tracks[idx];
