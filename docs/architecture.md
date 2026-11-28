@@ -1,7 +1,14 @@
+---
+title: "Architecture"
+description: "Runtime architecture, data flow, and component responsibilities."
+sidebar_label: "Architecture"
+sidebar_position: 1
+---
+
 # OwnFM — Architecture
 
-> Companion to [plan.md](plan.md) §3. This doc expands the runtime architecture,
-> data flow, and component responsibilities.
+This document describes the runtime architecture, data flow, and component
+responsibilities.
 
 ## Contents
 
@@ -27,9 +34,11 @@ OwnFM is a self-hosted application with three runtime surfaces:
 ## Component responsibilities
 
 ### Server (`server/`)
+
 - **Connectors** (`src/connectors/*`): normalize media-server APIs (Subsonic,
-  Jellyfin, Plex, Emby) into the shared `Track` model. Each implements the
+  Jellyfin, Plex) into the shared `Track` model. Each implements the
   `Connector` interface (`test`, `getLibraryMeta`, `resolvePool`, `streamUrl`).
+  Emby is a reserved connection type but is not implemented yet.
 - **ConnectionService** (`src/connections/service.ts`): CRUD over stored
   connections (auth JSON in SQLite).
 - **StationService** (`src/stations/service.ts`): CRUD over stations (rules JSON).
@@ -47,18 +56,23 @@ OwnFM is a self-hosted application with three runtime surfaces:
   and `/api/stations/:id/stream/live` (Icecast mount, MP3-frame-aligned).
 
 ### Engine (`engine/`)
-- **Icecast** (`moul/icecast`): serves `http://host:8000/<slug>.mp3` per mount.
-- **Liquidsoap** (`savonet/liquidsoap`): reads station `.m3u` playlists, broadcasts
-  each to its Icecast mount. Supervisor (`supervise.sh`) watches `radio.liq`
-  mtime and restarts Liquidsoap so new stations get mounts automatically.
+
+- **Icecast** (OwnFM sidecar image over digest-pinned LibreTime Icecast 2.4.4):
+  serves `http://host:8000/<slug>.mp3` per mount, with its config template and
+  credential-rendering entrypoint baked in.
+- **Liquidsoap** (OwnFM sidecar image over digest-pinned Liquidsoap 2.4.6): reads
+  station `.m3u` playlists and broadcasts each to its Icecast mount. Its supervisor
+  is baked in, watches `radio.liq` mtime, and restarts Liquidsoap automatically.
 - **rebuild-liq.sh**: regenerates `radio.liq` for multi-station from `stations.json`.
 
 ### Web player (`web/`)
+
 - React 18 + Vite + React Router. Served as static files by the server in
   production (`WEB_DIST_DIR` / `../web/dist`).
 - Pages: Login, Stations, StationNew, StationDetail, Connections, Resources.
 
 ### Android (`android/`)
+
 - Kotlin, Jetpack Compose (+ Compose TV), Media3/ExoPlayer, minSdk 26.
 - Connected mode: talks to the OwnFM server API.
 - Standalone mode (in progress): direct media-server login + on-device scheduler.
@@ -66,6 +80,7 @@ OwnFM is a self-hosted application with three runtime surfaces:
 ## Data flow
 
 ### Personal mode (endless queue)
+
 1. Client calls `GET /api/stations/:id/personal?n=N`.
 2. Scheduler loads/caches the station's pool (resolve rules across connections).
 3. For each requested track: filter by no-repeat window + artist separation,
@@ -73,8 +88,9 @@ OwnFM is a self-hosted application with three runtime surfaces:
 4. Returns tracks with `playUrl` (direct media-server stream or proxied).
 
 ### Broadcast mode (shared stream)
+
 1. On station create/update, `BroadcastService.regenerate()` resolves the pool,
-   caches up to 8 tracks to `/playlists/cache/<slug>/`, writes `<slug>.m3u`,
+   caches up to 200 tracks to `/playlists/cache/<slug>/`, writes `<slug>.m3u`,
    updates `stations.json`, and regenerates `/playlists/radio.liq`.
 2. Supervisor restarts Liquidsoap on `radio.liq` change.
 3. Liquidsoap reads the playlist (reload on change) and broadcasts to Icecast.
@@ -82,13 +98,14 @@ OwnFM is a self-hosted application with three runtime surfaces:
 5. A periodic refresher (every `PLAYLIST_REFRESH_MINUTES`) re-resolves pools.
 
 ### Connection test / library meta
+
 1. `POST /api/connections/:id/test` runs `connector.test()`.
 2. `GET /api/connections/:id/meta` runs `getLibraryMeta()` and touches `lastSync`.
 
 ## Storage
 
-- SQLite (`DATABASE_PATH`): `connections`, `stations`, `play_history`, and
-  (when auth enabled) `users`.
+- SQLite (`DATABASE_PATH`): `connections`, `stations`, `play_history`, `users`,
+  and `settings`.
 - Shared Docker volume `ownfm_playlists` (`PLAYLIST_DIR`): station `.m3u` files,
   `stations.json`, `radio.liq`, and cached MP3s under `cache/`.
 - Web build output served statically.
@@ -113,8 +130,8 @@ OwnFM is a self-hosted application with three runtime surfaces:
 ## Extensibility
 
 - Connectors are pluggable: implement `Connector`, register in
-  `connectors/index.ts`. Emby lands in M7.
-- Station rules are a shared schema (`docs/schema.md`) across server + Android.
+  `connectors/index.ts`. Emby is planned for M7.
+- Station rules are a shared [data contract](./schema.md) across server + Android.
 - AI/TTS persona layer: reserved plugin contract, off by default.
 - Idents: `introIdents` reserved hook (Liquidsoap `single()`), off by default.
 - Dayparting: `dayparting` reserved field (M7).

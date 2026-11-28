@@ -8,10 +8,12 @@
 - [x] Theme switching (6 themes incl. light/dark/system) wired to CSS variables, with a visual picker.
 
 ## User accounts & security
-- [ ] Enforce auth when user accounts exist (disable open mode) and require admin for settings/user management.
+- [x] Production refuses open mode/default secrets; require admin for settings, users, and connection administration.
+- [x] Encrypt media-server credentials at rest with AES-256-GCM and automatic legacy migration (API responses are write-only).
+- [ ] Automated credential-encryption key rotation.
 - [ ] Password reset flow (email not available for self-hosted; admin reset + optional recovery code).
 - [ ] JWT in httpOnly cookie instead of localStorage (XSS hardening) for web.
-- [ ] Rate limiting on /api/auth/login.
+- [x] Rate limiting on /api/auth/login and OpenSubsonic authentication (process-local; shared store needed for multi-replica deployments).
 - [ ] CSRF protection if moving to cookies.
 - [ ] Audit log for user/settings changes.
 

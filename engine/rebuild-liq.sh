@@ -5,7 +5,7 @@
 set -euo pipefail
 
 STATIONS_FILE="${1:-/playlists/stations.json}"
-OUT="${2:-/radio.liq}"
+OUT="${2:-/playlists/radio.liq}"
 
 if [ ! -f "$STATIONS_FILE" ]; then
   echo "No stations file at $STATIONS_FILE; writing single-station default." >&2
@@ -15,7 +15,7 @@ settings.request.timeout.set(120.)
 settings.http.normalize_url.set(false)
 music = playlist(mode="normal", reload=60, reload_mode="watch", "/playlists/station.m3u")
 radio = mksafe(music)
-output.icecast(%mp3(bitrate=192, samplerate=44100, stereo=true), host="icecast", port=8000, password="hackme", mount="station.mp3", name="OwnFM", radio)
+output.icecast(%mp3(bitrate=192, samplerate=44100, stereo=true), host="icecast", port=8000, password=environment.get('ICECAST_SOURCE_PASSWORD'), mount="station.mp3", name="OwnFM", radio)
 EOF
   exit 0
 fi
@@ -33,13 +33,14 @@ def varname(slug):
     return v
 
 lines = ['settings.log.level.set(3)', 'settings.request.timeout.set(120.)', 'settings.http.normalize_url.set(false)', '']
+password_expr = "environment.get('ICECAST_SOURCE_PASSWORD')"
 for s in stations:
     slug = s['slug']
     v = varname(slug)
     lines.append(f'# Station: {slug}')
     lines.append(f'music_{v} = playlist(mode="normal", reload=60, reload_mode="watch", "/playlists/{slug}.m3u")')
     lines.append(f'radio_{v} = mksafe(music_{v})')
-    lines.append(f'output.icecast(%mp3(bitrate=192, samplerate=44100, stereo=true), host="icecast", port=8000, password="hackme", mount="{slug}.mp3", name="OwnFM {slug}", radio_{v})')
+    lines.append(f'output.icecast(%mp3(bitrate=192, samplerate=44100, stereo=true), host="icecast", port=8000, password={password_expr}, mount="{slug}.mp3", name="OwnFM {slug}", radio_{v})')
     lines.append('')
 
 with open(out, 'w') as f:

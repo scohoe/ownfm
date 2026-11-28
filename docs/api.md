@@ -1,8 +1,17 @@
+---
+title: "HTTP API reference"
+description: "REST endpoints, authentication, and the OpenSubsonic subset."
+sidebar_label: "HTTP API"
+sidebar_position: 1
+---
+
 # OwnFM — API Reference
 
-Base URL: `http://<host>:4550`. All `/api/*` routes require a Bearer token
-except in open mode (empty `ADMIN_PASSWORD`), where `/api/auth/login` still
-returns a token but routes are effectively open.
+Base URL: `http://<host>:4550`. Most `/api/*` routes require a Bearer token.
+Open mode is available only outside production when `ADMIN_PASSWORD` is empty;
+the production container rejects open mode and default/placeholder secrets.
+The public exceptions are `/healthz`, `/api/auth/login`, and
+`/api/stations/:id/stream/live`. The broadcast proxy uses a separate capability.
 
 Auth header: `Authorization: Bearer <token>`.
 
@@ -12,10 +21,12 @@ Auth header: `Authorization: Bearer <token>`.
 Body: `{ "username": string, "password": string }`.
 Returns: `{ token, openMode, user? }`. Both fields are required by validation. In open mode
 routes are effectively open regardless of this token; when local user accounts exist, they
-are authenticated here first (legacy env admin is a fallback).
+are authenticated here first (legacy env admin is a fallback). Failed attempts are
+limited per client IP and username (default 5 per 15 minutes). Excess attempts return
+HTTP 429 with `Retry-After`; a successful login clears that identity's failure history.
 
 ### Health / status
-- `GET /healthz` → `{ ok, openMode }`
+- `GET /healthz` → `{ ok, openMode, version }`
 - `GET /api/metrics` (and aliases `/api/resource-usage`, `/api/resources`, `/api/status`, `/api/resource`, `/api/usage`, `/api/monitor`, `/api/resource-monitor`) → resource metrics `{ ok, openMode, uptimeSec, memory, cpu, app, timestamp }`.
 
 ## Connections
@@ -27,13 +38,22 @@ are authenticated here first (legacy env admin is a fallback).
 - `DELETE /api/connections/:id` → 204
 - `POST /api/connections/:id/test` → `{ ok, serverVersion?, error? }`
 - `GET /api/connections/:id/meta` → `LibraryMeta` (genres, decades, playlists). Touches lastSync.
-- `POST /api/connections/plex/pin` → `{ id, code, clientId, authUrl }` (Plex OAuth PIN flow)
+
+Connection reads are available to authenticated users, but responses contain
+`auth: {}` and `authConfigured` instead of stored credentials. Create, patch,
+delete, test, and Plex PIN routes require an administrator token.
+
+In production, the `auth` object is encrypted at rest with AES-256-GCM using
+`CREDENTIALS_ENCRYPTION_KEY`; existing plaintext rows migrate automatically at
+startup. Development without a key retains legacy plaintext storage.
+
+- `POST /api/connections/plex/pin` → `{ id, code, clientId, authUrl }` (admin; Plex OAuth PIN flow)
 - `GET /api/connections/plex/pin/:id` → `{ id, claimed, authToken }`
 
 ### CreateConnection body
 ```json
 {
-  "type": "subsonic" | "jellyfin" | "plex" | "emby",
+  "type": "subsonic" | "jellyfin" | "plex" | "emby", // emby is reserved, not implemented
   "name": "string",
   "baseUrl": "https://...",
   "auth": { "username", "password", "token", "plexToken" },
@@ -60,7 +80,7 @@ are authenticated here first (legacy env admin is a fallback).
   blocks and `icy-metaint`/`icy-name` headers so media players show the current track.
 - `GET /api/stations/:id/nowplaying` → `{ track, index, positionSec, totalSec, startedAt, tracks }`
 - `POST /api/stations/:id/broadcast/refresh` → `{ slug, trackCount, path }`
-- `GET /api/stations/:id/m3u` → M3U playlist (broadcast mount URL or personal pool URLs)
+- `GET /api/stations/:id/m3u` → M3U playlist (broadcast mount URL or personal pool URLs; requires auth in non-open mode)
 
 ### CreateStation body
 ```json
@@ -76,7 +96,9 @@ are authenticated here first (legacy env admin is a fallback).
 
 ## Proxy
 
-- `GET /api/proxy/stream?url=<media-server stream url>` → streams bytes. Origin validated against known connections.
+- `GET /api/proxy/stream?url=<media-server stream url>&token=<capability>` → streams bytes.
+  Outside development open mode, `token` must match `BROADCAST_PROXY_SECRET`.
+  Origin is also validated against known connections.
 
 ## OpenSubsonic subset (`/rest/*`)
 
@@ -84,15 +106,19 @@ Standard Subsonic-style responses wrapped in `{ "subsonic-response": { status, v
 
 - `GET /rest/ping` → `{ serverVersion }`
 - `GET /rest/getLicense` → `{ license: { valid: true } }`
-- `GET /rest/getInternetRadioStations` → `{ internetRadioStations: { internetRadioStation: [{ id, name, streamUrl, ... }] } }` (broadcast stations only)
+- `GET /rest/getInternetRadioStations` → `{ internetRadioStations: { internetRadioStation: [{ id, name, streamUrl, ... }] } }` (active broadcast stations only)
 - `GET /rest/getPlaylists` → stations as playlists
 - `GET /rest/getPlaylist?id=<stationId>` → `{ playlist: { id, name, songCount, entry: [...] } }`
 - `GET /rest/stream?id=<base64url track key>` → 501 (not implemented in M5; use internet radio stations)
 - `GET /rest/getCoverArt` → 404 (not implemented in M5)
 
-Auth: in non-open mode, pass `?u=<admin>&p=<password>` (plain or hex-encoded). Stations appear under **Internet Radio** in Subsonic clients.
+Auth: in non-open mode, pass `?u=<admin>&p=<password>` (plain or hex-encoded).
+Failed REST authentication shares the login throttle and returns HTTP 429 with
+`Retry-After` after the limit. Stations appear under **Internet Radio** in Subsonic clients.
 
 ## Settings
+
+All settings routes require an administrator token outside development open mode.
 
 - `GET /api/settings` → `{ stream: {...}, player: {...} }`
 - `PATCH /api/settings` body partial `{ stream?, player? }` → updated settings. Triggers broadcast regenerate (stream quality).
@@ -115,6 +141,9 @@ setting. Themes are applied via CSS variables on `document.documentElement[data-
 
 ## User accounts
 
+All user-management routes require an administrator token outside development
+open mode. The last remaining administrator cannot be deleted or demoted.
+
 - `GET /api/users` → `User[]` (`{ id, username, role, createdAt, updatedAt }`)
 - `POST /api/users` body `{ username, password (min 8), role? }` → `User` (201). 409 if username exists.
 - `PATCH /api/users/:id` body `{ password?, role? }` → `User`.
@@ -124,7 +153,8 @@ Passwords are stored hashed (scrypt) with a per-password salt; plaintext is neve
 
 ## Errors
 
-Errors are JSON `{ "error": string | object }` with appropriate HTTP status codes (400 validation, 401 auth, 404 not found, 501 not implemented, 502 upstream).
+Errors are JSON `{ "error": string | object }` with appropriate HTTP status codes (400 validation, 401 auth, 403 admin role required, 404 not found, 409 conflict,
+429 throttled, 501 not implemented, 502 upstream).
 
 ## Notes
 

@@ -4,10 +4,21 @@ Broadcast engine assets (**M2**): Liquidsoap + Icecast.
 
 ## Files
 
-- `icecast.xml` — Icecast server config (source password `hackme` by default; override via `ICECAST_SOURCE_PASSWORD`).
+- `icecast.xml` — read-only Icecast template rendered at container startup.
+- `icecast-entrypoint.sh` — XML-escapes runtime credentials and starts Icecast as
+  its non-root service account without logging secrets.
 - `radio.liq` — default single-station Liquidsoap config. Reads `/playlists/station.m3u` and broadcasts to mount `/station.mp3`.
-- `rebuild-liq.sh` — regenerate `radio.liq` for multiple stations from `/playlists/stations.json` (`[{ "slug": "rock-radio" }]`).
-- `supervise.sh` — Liquidsoap supervisor that watches `radio.liq` mtime and restarts Liquidsoap on change (auto-mount new stations).
+- `rebuild-liq.sh` — legacy manual generator for multiple stations from `/playlists/stations.json` (`[{ "slug": "rock-radio" }]`). The server is the canonical runtime generator.
+- `supervise.sh` — Liquidsoap supervisor that watches `radio.liq` mtime, restarts on change, and forwards termination signals.
+- `Dockerfile.icecast` / `Dockerfile.liquidsoap` — self-contained sidecar images
+  with the assets above baked in.
+
+Compose builds local `ownfm-icecast:dev` / `ownfm-liquidsoap:dev` images by default.
+Releases publish `ghcr.io/scohoe/ownfm-icecast` and `ownfm-liquidsoap` for
+AMD64/ARM64; `docker-compose.release.yml` pulls them without any host bind mounts.
+Both Dockerfiles pin their upstream base images by digest. Set
+`ICECAST_SOURCE_PASSWORD` to a non-default value; generated Liquidsoap scripts
+read it from the environment rather than embedding it.
 
 ## How it fits together
 
@@ -21,13 +32,10 @@ Broadcast engine assets (**M2**): Liquidsoap + Icecast.
 
 ## Multi-station
 
-After adding/removing broadcast stations the server regenerates `radio.liq`
-automatically; the supervisor restarts Liquidsoap on mtime change. Manual:
-
-```
-docker compose exec liquidsoap sh -c 'engine/rebuild-liq.sh /playlists/stations.json /radio.liq'
-docker compose restart liquidsoap
-```
+After adding/removing active broadcast stations the server regenerates `radio.liq`
+automatically; the supervisor restarts Liquidsoap on mtime change. No manual
+rebuild is needed. `rebuild-liq.sh` remains available for legacy/manual workflows
+outside the container and defaults to `/playlists/radio.liq`.
 
 ## Notes
 
@@ -37,7 +45,7 @@ docker compose restart liquidsoap
   them without extra headers.
 - Top-of-hour idents / AI voice are reserved hooks (off by default) — see
   `introIdents` in the station rules schema.
-- Liquidsoap 2.5.x: `crossfade`/`fallback` params (`start_next`, `track_sensitive`)
+- Liquidsoap 2.4.6: `crossfade`/`fallback` params (`start_next`, `track_sensitive`)
   unavailable; configs use `mksafe()`.
 
 ## Docs

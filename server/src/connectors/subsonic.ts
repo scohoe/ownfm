@@ -1,4 +1,12 @@
-import type { Connection, Connector, Genre, LibraryMeta, PlaylistRef, Track, StationRules } from "./types.js";
+import type {
+  Connection,
+  Connector,
+  Genre,
+  LibraryMeta,
+  PlaylistRef,
+  Track,
+  StationRules,
+} from "./types.js";
 import { newId } from "../config.js";
 
 export interface SubsonicAuth {
@@ -20,7 +28,8 @@ export class SubsonicConnector implements Connector {
 
   private auth(): SubsonicAuth {
     const a = this.conn.auth;
-    if (!a.username || !a.password) throw new Error("subsonic connection missing username/password");
+    if (!a.username || !a.password)
+      throw new Error("subsonic connection missing username/password");
     return { username: a.username, password: a.password };
   }
 
@@ -42,7 +51,10 @@ export class SubsonicConnector implements Connector {
     return p;
   }
 
-  private async request(endpoint: string, extra: Record<string, string | number> = {}): Promise<any> {
+  private async request(
+    endpoint: string,
+    extra: Record<string, string | number> = {},
+  ): Promise<any> {
     const url = `${this.baseUrl()}/rest/${endpoint}?${this.params(extra).toString()}`;
     const res = await fetch(url);
     if (!res.ok) throw new Error(`subsonic ${endpoint} http ${res.status}`);
@@ -56,12 +68,19 @@ export class SubsonicConnector implements Connector {
     return sr;
   }
 
-  async test(): Promise<{ ok: boolean; serverVersion?: string; error?: string }> {
+  async test(): Promise<{
+    ok: boolean;
+    serverVersion?: string;
+    error?: string;
+  }> {
     try {
       const sr = await this.request("ping");
       return { ok: true, serverVersion: sr.version };
     } catch (e) {
-      return { ok: false, error: `${(e as Error).message} (url: ${this.baseUrl()})` };
+      return {
+        ok: false,
+        error: `${(e as Error).message} (url: ${this.baseUrl()})`,
+      };
     }
   }
 
@@ -76,10 +95,15 @@ export class SubsonicConnector implements Connector {
     // decades: sample albums by year
     const decadesSet = new Set<number>();
     try {
-      const albumsSr = await this.request("getAlbumList2", { type: "alphabeticalByName", size: 500, offset: 0 });
+      const albumsSr = await this.request("getAlbumList2", {
+        type: "alphabeticalByName",
+        size: 500,
+        offset: 0,
+      });
       for (const a of albumsSr.albumList2?.album ?? []) {
         const y = Number(a.year);
-        if (Number.isFinite(y) && y > 1900) decadesSet.add(Math.floor(y / 10) * 10);
+        if (Number.isFinite(y) && y > 1900)
+          decadesSet.add(Math.floor(y / 10) * 10);
       }
     } catch {
       // optional
@@ -103,7 +127,11 @@ export class SubsonicConnector implements Connector {
   }
 
   private async fetchGenre(genre: string, count = 500): Promise<any[]> {
-    const sr = await this.request("getSongsByGenre", { genre, count, offset: 0 });
+    const sr = await this.request("getSongsByGenre", {
+      genre,
+      count,
+      offset: 0,
+    });
     return (sr.songsByGenre?.song ?? []) as any[];
   }
   private async fetchAlbumSongs(albumId: string): Promise<any[]> {
@@ -118,9 +146,16 @@ export class SubsonicConnector implements Connector {
     const sr = await this.request("getPlaylist", { id: playlistId });
     return (sr.playlist?.entry ?? []) as any[];
   }
-  private async fetchByYearRange(fromYear: number, toYear: number): Promise<any[]> {
+  private async fetchByYearRange(
+    fromYear: number,
+    toYear: number,
+  ): Promise<any[]> {
     const sr = await this.request("getAlbumList2", {
-      type: "byYear", size: 200, offset: 0, fromYear, toYear,
+      type: "byYear",
+      size: 200,
+      offset: 0,
+      fromYear,
+      toYear,
     });
     const albums = sr.albumList2?.album ?? [];
     const tracks: any[] = [];
@@ -138,9 +173,16 @@ export class SubsonicConnector implements Connector {
     return (sr.randomSongs?.song ?? []) as any[];
   }
   private async fetchByArtist(artist: string): Promise<any[]> {
-    const sr = await this.request("search3", { query: artist, artistCount: 0, albumCount: 0, songCount: 500 });
+    const sr = await this.request("search3", {
+      query: artist,
+      artistCount: 0,
+      albumCount: 0,
+      songCount: 500,
+    });
     const songs = (sr.searchResult3?.song ?? []) as any[];
-    return songs.filter((s) => String(s.artist).toLowerCase() === artist.toLowerCase());
+    return songs.filter(
+      (s) => String(s.artist).toLowerCase() === artist.toLowerCase(),
+    );
   }
 
   private toTrack(s: any): Track {
@@ -154,13 +196,29 @@ export class SubsonicConnector implements Connector {
       genre: s.genre ?? "",
       year: s.year != null ? Number(s.year) : null,
       durationSec: Number(s.duration ?? 0),
-      coverUrl: s.coverArt ? `${this.baseUrl()}/rest/getCoverArt?id=${s.coverArt}&${this.params().toString()}` : null,
+      coverUrl: s.coverArt
+        ? `${this.baseUrl()}/rest/getCoverArt?id=${s.coverArt}&${this.params().toString()}`
+        : null,
       playUrl: `${this.baseUrl()}/rest/stream?id=${s.id}&${this.params().toString()}`,
       playCount: Number(s.playCount ?? 0),
-      rating: s.userRating != null ? Number(s.userRating) : (s.rating != null ? Number(s.rating) : null),
-      bitrate: s.bitRate != null ? Number(s.bitRate) : (s.bitrate != null ? Number(s.bitrate) : null),
+      rating:
+        s.userRating != null
+          ? Number(s.userRating)
+          : s.rating != null
+            ? Number(s.rating)
+            : null,
+      bitrate:
+        s.bitRate != null
+          ? Number(s.bitRate)
+          : s.bitrate != null
+            ? Number(s.bitrate)
+            : null,
       format: s.suffix ?? s.format ?? null,
-      favorite: s.starred === true || s.starred === "true" || s.favorite === true || s.starred === 1,
+      favorite:
+        s.starred === true ||
+        s.starred === "true" ||
+        s.favorite === true ||
+        s.starred === 1,
       addedAt: s.created ?? s.added ?? s.createdAt ?? null,
       lastPlayedAt: s.played ?? s.lastPlayed ?? s.playedAt ?? null,
       weight: 0,
@@ -173,9 +231,14 @@ export class SubsonicConnector implements Connector {
     if (min == null && max == null) {
       const v = String(rule.value ?? "").trim();
       if (v && (v.includes("-") || v.includes(".."))) {
-        const parts = v.split(/-|\.\./).map((x) => x.trim()).filter(Boolean);
-        if (parts.length >= 1 && Number.isFinite(Number(parts[0]))) min = Number(parts[0]);
-        if (parts.length >= 2 && Number.isFinite(Number(parts[1]))) max = Number(parts[1]);
+        const parts = v
+          .split(/-|\.\./)
+          .map((x) => x.trim())
+          .filter(Boolean);
+        if (parts.length >= 1 && Number.isFinite(Number(parts[0])))
+          min = Number(parts[0]);
+        if (parts.length >= 2 && Number.isFinite(Number(parts[1])))
+          max = Number(parts[1]);
       } else if (/^>=/.test(v)) {
         const n = Number(v.replace(/^>=/, "").trim());
         if (Number.isFinite(n)) min = n;
@@ -190,7 +253,10 @@ export class SubsonicConnector implements Connector {
         if (Number.isFinite(n)) max = n - 1;
       } else if (v && v !== "*") {
         const n = Number(v);
-        if (Number.isFinite(n)) { min = n; max = n; }
+        if (Number.isFinite(n)) {
+          min = n;
+          max = n;
+        }
       }
     }
     return { min, max };
@@ -204,7 +270,10 @@ export class SubsonicConnector implements Connector {
     return true;
   }
 
-  private withinDays(dateStr: string | null | undefined, days: number): boolean {
+  private withinDays(
+    dateStr: string | null | undefined,
+    days: number,
+  ): boolean {
     if (!dateStr) return false;
     const d = new Date(dateStr).getTime();
     if (!Number.isFinite(d)) return false;
@@ -224,7 +293,11 @@ export class SubsonicConnector implements Connector {
           raw = await this.fetchByArtist(rule.value);
           break;
         case "album":
-          try { raw = await this.fetchAlbumSongs(rule.value); } catch { raw = []; }
+          try {
+            raw = await this.fetchAlbumSongs(rule.value);
+          } catch {
+            raw = [];
+          }
           if (raw.length === 0) raw = await this.fetchAll();
           break;
         case "decade": {
@@ -252,7 +325,10 @@ export class SubsonicConnector implements Connector {
           break;
       }
     } catch (e) {
-      console.warn(`[subsonic] rule ${rule.type}:${rule.value} failed:`, (e as Error).message);
+      console.warn(
+        `[subsonic] rule ${rule.type}:${rule.value} failed:`,
+        (e as Error).message,
+      );
     }
 
     let tracks = raw.map((s) => this.toTrack(s));
@@ -274,7 +350,9 @@ export class SubsonicConnector implements Connector {
         });
         break;
       case "year":
-        tracks = tracks.filter((t) => String(t.year) === String(rule.value).trim());
+        tracks = tracks.filter(
+          (t) => String(t.year) === String(rule.value).trim(),
+        );
         break;
       case "yearRange":
         tracks = tracks.filter((t) => this.inRange(t.year, rule));
@@ -284,9 +362,13 @@ export class SubsonicConnector implements Connector {
         break;
       case "format":
         tracks = tracks.filter((t) => {
-          const v = String(rule.value ?? "").trim().toLowerCase();
+          const v = String(rule.value ?? "")
+            .trim()
+            .toLowerCase();
           if (!v || v === "*") return true;
-          return String(t.format ?? "").toLowerCase().includes(v);
+          return String(t.format ?? "")
+            .toLowerCase()
+            .includes(v);
         });
         break;
       case "rating":
@@ -297,18 +379,23 @@ export class SubsonicConnector implements Connector {
         break;
       case "favorites":
         tracks = tracks.filter((t) => {
-          const v = String(rule.value ?? "").trim().toLowerCase();
-          if (v === "false" || v === "0" || rule.op === "not") return !t.favorite;
+          const v = String(rule.value ?? "")
+            .trim()
+            .toLowerCase();
+          if (v === "false" || v === "0" || rule.op === "not")
+            return !t.favorite;
           return !!t.favorite;
         });
         break;
       case "recentlyAdded": {
-        const days = rule.days ?? (Number(rule.value) > 0 ? Number(rule.value) : 30);
+        const days =
+          rule.days ?? (Number(rule.value) > 0 ? Number(rule.value) : 30);
         tracks = tracks.filter((t) => this.withinDays(t.addedAt, days));
         break;
       }
       case "recentlyPlayed": {
-        const days = rule.days ?? (Number(rule.value) > 0 ? Number(rule.value) : 30);
+        const days =
+          rule.days ?? (Number(rule.value) > 0 ? Number(rule.value) : 30);
         tracks = tracks.filter((t) => this.withinDays(t.lastPlayedAt, days));
         break;
       }
@@ -319,13 +406,17 @@ export class SubsonicConnector implements Connector {
   }
 
   async resolvePool(rules: StationRules): Promise<Track[]> {
-    const { resolvePoolForConnector } = await import("../stations/ruleResolver.js");
+    const { resolvePoolForConnector } =
+      await import("../stations/ruleResolver.js");
     return resolvePoolForConnector(this as any, rules);
   }
 
   streamUrl(track: Track): string {
     // track.playUrl already built; keep for interface
-    return track.playUrl || `${this.baseUrl()}/rest/stream?id=${track.id}&${this.params().toString()}`;
+    return (
+      track.playUrl ||
+      `${this.baseUrl()}/rest/stream?id=${track.id}&${this.params().toString()}`
+    );
   }
 }
 

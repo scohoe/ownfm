@@ -1,3 +1,10 @@
+---
+title: "Shared data model"
+description: "The cross-platform StationRules and Track contract."
+sidebar_label: "Data model"
+sidebar_position: 2
+---
+
 # OwnFM — Shared Data Model (cross-platform contract)
 
 > Canonical definition of the types shared between the **server** (TypeScript) and
@@ -15,7 +22,7 @@ Source of truth in code:
 ```ts
 Connection {
   id: string;            // uuid
-  type: ConnectionType;  // "subsonic" | "jellyfin" | "plex" | "emby"
+  type: ConnectionType;  // "subsonic" | "jellyfin" | "plex" | "emby" (reserved)
   name: string;
   baseUrl: string;       // e.g. http://navidrome:4533
   auth: ConnectionAuth;
@@ -33,7 +40,7 @@ ConnectionAuth {
   userId?: string;       // jellyfin/emby
 }
 
-ConnectionType = "subsonic" | "jellyfin" | "plex" | "emby"
+ConnectionType = "subsonic" | "jellyfin" | "plex" | "emby" // Emby reserved, not implemented
 ```
 
 ## Track (normalized)

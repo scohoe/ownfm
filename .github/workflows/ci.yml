@@ -11,10 +11,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Docs present
         run: |
           test -f README.md
           test -f docs/plan.md
+      - name: Release metadata
+        run: npm run release:check
 
   compose:
     name: docker-compose syntax
@@ -23,6 +28,61 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate compose file
         run: docker compose config -q
+
+  format:
+    name: formatting
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install workspace dependencies
+        run: npm ci
+      - name: Check formatting
+        run: npm run format:check
+
+  image:
+    name: production images (build + smoke)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build server image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: server/Dockerfile
+          load: true
+          tags: ownfm-server:ci
+          cache-from: type=gha,scope=ci-server
+          cache-to: type=gha,mode=max,scope=ci-server
+      - name: Build Icecast image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: engine/Dockerfile.icecast
+          load: true
+          tags: ownfm-icecast:ci
+          cache-from: type=gha,scope=ci-icecast
+          cache-to: type=gha,mode=max,scope=ci-icecast
+      - name: Build Liquidsoap image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: engine/Dockerfile.liquidsoap
+          load: true
+          tags: ownfm-liquidsoap:ci
+          cache-from: type=gha,scope=ci-liquidsoap
+          cache-to: type=gha,mode=max,scope=ci-liquidsoap
+      - name: Smoke test production image
+        run: bash scripts/smoke-container.sh ownfm-server:ci
+      - name: Smoke test Compose stack
+        run: bash scripts/smoke-stack.sh
+      - name: Validate release Compose file
+        run: docker compose -f docker-compose.release.yml config -q
 
   server:
     name: server (typecheck + tests)
@@ -58,6 +118,28 @@ jobs:
       - name: Build
         run: npm run build --workspace web
 
+  docs:
+    name: docs (typecheck + build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: docs-site/package-lock.json
+      - name: Install documentation dependencies
+        working-directory: docs-site
+        run: npm ci
+      - name: Typecheck
+        working-directory: docs-site
+        run: npm run typecheck
+      - name: Build
+        working-directory: docs-site
+        env:
+          DOCS_URL: https://docs.example.com
+        run: npm run build
+
   android:
     name: android (lint)
     runs-on: ubuntu-latest
@@ -72,7 +154,7 @@ jobs:
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           chmod +x gradlew
           ./gradlew lint

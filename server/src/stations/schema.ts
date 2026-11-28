@@ -2,12 +2,22 @@ import { z } from "zod";
 import type { StationRules, RuleSpec, RuleGroup } from "../connectors/types.js";
 
 const RULE_TYPES = [
-  "genre", "artist", "album", "track",
-  "decade", "year", "yearRange",
-  "playlist", "all",
-  "bitrate", "format",
-  "rating", "playCount",
-  "favorites", "recentlyAdded", "recentlyPlayed",
+  "genre",
+  "artist",
+  "album",
+  "track",
+  "decade",
+  "year",
+  "yearRange",
+  "playlist",
+  "all",
+  "bitrate",
+  "format",
+  "rating",
+  "playCount",
+  "favorites",
+  "recentlyAdded",
+  "recentlyPlayed",
 ] as const;
 
 export const RuleSpecSchema = z.object({
@@ -16,7 +26,9 @@ export const RuleSpecSchema = z.object({
   weight: z.number().min(0.1).default(1),
   min: z.number().nullable().optional(),
   max: z.number().nullable().optional(),
-  op: z.enum(["eq", "gte", "lte", "gt", "lt", "between", "contains"]).optional(),
+  op: z
+    .enum(["eq", "gte", "lte", "gt", "lt", "between", "contains"])
+    .optional(),
   limit: z.number().int().min(0).optional(),
   cap: z.number().int().min(0).optional(),
   days: z.number().int().min(0).optional(),
@@ -31,24 +43,33 @@ export const RuleGroupSchema = z.object({
   cap: z.number().int().min(0).optional(),
 });
 
-export const StationRulesSchema = z.object({
-  include: z.array(RuleSpecSchema).default([]),
-  exclude: z.array(RuleSpecSchema).default([]),
-  groups: z.array(RuleGroupSchema).optional(),
-  groupCombine: z.enum(["and", "or"]).optional(),
-  includeMode: z.enum(["and", "or"]).optional(),
-  combine: z.enum(["and", "or"]).optional(),
-  artistSeparation: z.number().int().min(0).max(20).default(3),
-  noRepeatHours: z.number().int().min(0).max(168).default(6),
-  crossfadeSec: z.number().int().min(0).max(30).default(2),
-  dayparting: z
-    .array(z.object({ hours: z.array(z.number().int()), overrides: z.record(z.string(), z.any()) }))
-    .optional(),
-  introIdents: z.array(z.string()).optional(),
-}).refine(
-  (r) => (r.include?.length ?? 0) > 0 || (r.groups?.some((g) => (g.rules?.length ?? 0) > 0) ?? false),
-  { message: "at least one include rule is required" },
-);
+export const StationRulesSchema = z
+  .object({
+    include: z.array(RuleSpecSchema).default([]),
+    exclude: z.array(RuleSpecSchema).default([]),
+    groups: z.array(RuleGroupSchema).optional(),
+    groupCombine: z.enum(["and", "or"]).optional(),
+    includeMode: z.enum(["and", "or"]).optional(),
+    combine: z.enum(["and", "or"]).optional(),
+    artistSeparation: z.number().int().min(0).max(20).default(3),
+    noRepeatHours: z.number().int().min(0).max(168).default(6),
+    crossfadeSec: z.number().int().min(0).max(30).default(2),
+    dayparting: z
+      .array(
+        z.object({
+          hours: z.array(z.number().int()),
+          overrides: z.record(z.string(), z.any()),
+        }),
+      )
+      .optional(),
+    introIdents: z.array(z.string()).optional(),
+  })
+  .refine(
+    (r) =>
+      (r.include?.length ?? 0) > 0 ||
+      (r.groups?.some((g) => (g.rules?.length ?? 0) > 0) ?? false),
+    { message: "at least one include rule is required" },
+  );
 
 export const CreateStationSchema = z.object({
   name: z.string().min(1).max(120),
@@ -94,7 +115,8 @@ function normGroup(g: any): RuleGroup {
 export function normalizeRules(raw: unknown): StationRules {
   const parsed = StationRulesSchema.parse(raw) as any;
   const groups = parsed.groups ? parsed.groups.map(normGroup) : undefined;
-  const groupCombine = parsed.groupCombine ?? parsed.includeMode ?? parsed.combine ?? "or";
+  const groupCombine =
+    parsed.groupCombine ?? parsed.includeMode ?? parsed.combine ?? "or";
   const include = (parsed.include ?? []).map(normRule);
   const exclude = (parsed.exclude ?? []).map(normRule);
   const out: StationRules = {

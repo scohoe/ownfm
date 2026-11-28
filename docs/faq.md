@@ -1,3 +1,10 @@
+---
+title: "FAQ"
+description: "Answers to common OwnFM setup, station, and client questions."
+sidebar_label: "FAQ"
+sidebar_position: 3
+---
+
 # OwnFM — FAQ
 
 ## General
@@ -8,11 +15,13 @@ Plex) and turns your library into 24/7 radio stations — both shared broadcast
 streams and personal endless queues.
 
 **Is it free / open source?**
-Private project; license TBD (GPL-3.0 suggested if published later).
+Yes. OwnFM is free software licensed under the [GNU General Public License
+v3.0](https://github.com/scohoe/ownfm/blob/main/LICENSE).
 
 **Does it copy my music?**
-No. The scheduler reads live through connectors. Broadcast mode caches a small
-number of tracks to disk for Liquidsoap, but the library stays on your server.
+It does not duplicate your library. The scheduler reads live through connectors.
+Broadcast mode temporarily caches up to 200 tracks to disk for Liquidsoap, but
+your media library stays on your media server.
 
 ## Setup
 
@@ -23,14 +32,23 @@ The base URL must be reachable from inside the container. Use a LAN IP or
 **Broadcast is silent.**
 Liquidsoap couldn't fetch media-server URLs. Check that the server is reachable
 from the `liquidsoap` container and that Subsonic stream URLs carry auth in the
-query string (they do by default). See [testing-working-model.md](testing-working-model.md).
+query string (they do by default). See the production checklist in
+[Deployment](./deployment.md#production-checklist).
 
 **401 on `/rest`.**
-Set `ADMIN_PASSWORD` in `.env` and pass the same credentials in the Subsonic
-client, or leave it empty for open dev mode.
+Pass the configured `ADMIN_USER` and `ADMIN_PASSWORD` in the Subsonic client.
+Production does not allow open mode.
 
 **Container won't start.**
-Check `docker compose logs server`.
+Check `docker compose logs server`. Production requires non-placeholder admin,
+JWT, broadcast-proxy, and Icecast credentials plus a valid base64
+`CREDENTIALS_ENCRYPTION_KEY`; copy all required values from `.env.example` and
+replace them before starting.
+
+**429 or `Retry-After` on login.**
+Too many failed API/OpenSubsonic login attempts occurred for your client address
+and username. Wait for the indicated window (default 15 minutes) or adjust
+`LOGIN_RATE_LIMIT_MAX_ATTEMPTS` / `LOGIN_RATE_LIMIT_WINDOW_SEC`.
 
 ## Stations
 
@@ -38,7 +56,8 @@ Check `docker compose logs server`.
 Widen include rules or check the connection's Load library output.
 
 **No-repeat window auto-capped.**
-Pool too small for the window. See [station-rules.md](station-rules.md) §Pool-size guardrail.
+Pool too small for the window. See
+[Station rules](./station-rules.md#pool-size-guardrail).
 
 **Can I mix broadcast and personal?**
 Yes — mode `both`. Broadcast is a shared timeline; personal is per-listener.

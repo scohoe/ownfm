@@ -8,12 +8,12 @@ self-hostable release. It covers the three things that need to line up: the
 
 ## 0. Scope the first release
 
-The repo is currently marked *in development* (M0–M6 landed; M7 and Android
-standalone are still open). That means your first publish is best framed as a
-**public preview** rather than a "1.0 stable" claim.
+OwnFM **0.1.0** is the first public preview. Broadcast/personal modes, the web
+player, and Android connected mode are available; Android standalone and some M7
+features remain open. Do not frame this as a "1.0 stable" claim.
 
-- Recommended first tag: **`v0.1.0`** — it already matches `version` in the root,
-  `server/`, and `web/` `package.json` files.
+- Release tag: **`v0.1.0`**. It must match the root, `server/`, `web/`, and
+  `docs-site/` package versions, Android `versionName`, and the landing-page pill.
 - Use [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
   - `PATCH` — bug fixes only.
   - `MINOR` — new features, backwards-compatible.
@@ -49,11 +49,10 @@ Applied already:
 Optional: add SPDX headers (`// SPDX-License-Identifier: GPL-3.0`) to source
 files — not required to enforce the license.
 
-> Note on bundled dependencies: the Icecast and Liquidsoap images your Compose
-> stack uses are themselves GPL-licensed and run as **separate containers**;
-> they do not change OwnFM's own license. React is MIT and Android Media3 is
-> Apache-2.0. Keep third-party notices if you start bundling those binaries
-> into your own image.
+> Note on dependencies: Icecast and Liquidsoap run as **separate containers**;
+> their software and image licenses remain their own and do not change OwnFM's
+> license. React is MIT and Android Media3 is Apache-2.0. Keep third-party
+> notices if you start bundling those binaries into your own image.
 
 ---
 
@@ -61,22 +60,25 @@ files — not required to enforce the license.
 
 - [ ] **Clean up the working tree.** Commit, stash, or discard in-progress edits
       first so the tag points at a known state.
-- [ ] **CI green.** `.github/workflows/ci.yml` must pass: server typecheck +
-      tests, web typecheck + build, `docker compose config -q`, Android lint.
+- [ ] **CI green.** `.github/workflows/ci.yml` must pass: formatting, release metadata,
+      server typecheck + tests, web typecheck + build, docs typecheck + build,
+      `docker compose config -q`, production-image smoke test, and Android lint.
 - [ ] **Fresh-clone smoke test.** From a clean clone: `cp .env.example .env`,
-      `docker compose up -d --build`, verify `/healthz`, Icecast status page,
-      creating a connection, and starting one broadcast + one personal station.
-- [ ] **Version bump** in all three manifests: root `package.json`,
-      `server/package.json`, `web/package.json`.
-- [ ] **CHANGELOG.md** — rename the `## [0.1.0] — first public preview` section
-      to `## [0.1.0] - YYYY-MM-DD`. A starter file is included in this repo;
-      keep entries under "Added / Changed / Fixed".
+      replace all placeholders, `docker compose up -d --build`, verify `/healthz`,
+      Icecast status page, creating a connection, and starting one broadcast +
+      one personal station.
+- [ ] **Version consistency.** Run `npm run release:check`. It verifies root,
+      `server/`, `web/`, and `docs-site/` manifests, Android `versionName`, the
+      landing-page pill, the dated changelog heading, and the tag when present.
+- [ ] **CHANGELOG.md** — keep the dated `## [0.1.0] - 2026-11-28` section and
+      entries under "Added / Changed / Fixed / Security".
 - [ ] **Docs state.** Update the status line near the top of `README.md`, the
       milestone table, and `docs/agent-handoff.md` so they don't promise
       unfinished features as shipped.
 - [ ] **Security defaults.** Confirm `.env.example` does not contain real
       secrets; production checklist in `docs/deployment.md` is accurate
-      (`ADMIN_PASSWORD`, `JWT_SECRET`, Icecast passwords, TLS proxy).
+      (`ADMIN_PASSWORD`, `JWT_SECRET`, `BROADCAST_PROXY_SECRET`,
+      `CREDENTIALS_ENCRYPTION_KEY`, Icecast passwords, login throttling, TLS proxy).
 - [x] **License:** GPL-3.0 — `LICENSE`, README, and site footer are aligned.
 - [ ] **Decide artifacts:** source tag, container image, Android APK/AAB.
 
@@ -107,72 +109,74 @@ push the tag and skip step 2. Always attach or link:
 
 ### How the current image is built
 
-`server/Dockerfile` is already a multi-stage build with the repo root as the
-build context:
+The release contains three self-contained images:
 
-1. `webbuild` — installs `web/` deps and runs `npm run build` (Vite).
-2. `build` — installs `server/` deps and compiles TypeScript.
-3. `runtime` — `node:22-alpine`, production deps only, copies in both `dist`
-   folders, exposes `4550`, runs `node dist/index.js`.
+- `ghcr.io/scohoe/ownfm` — multi-stage server build containing both the API and
+  built web UI. It uses locked dependencies, a digest-pinned Node base, a non-root
+  user, and a `/healthz` health check.
+- `ghcr.io/scohoe/ownfm-icecast` — digest-pinned Icecast 2.4.4 with the OwnFM XML
+  template and safe credential-rendering entrypoint baked in.
+- `ghcr.io/scohoe/ownfm-liquidsoap` — digest-pinned Liquidsoap 2.4.6 with the
+  graceful supervisor baked in.
 
-So one image contains **both the API and the built web UI** — exactly what a
-self-hosted container service wants.
-
-Build and test locally:
+Build and test all three locally:
 
 ```bash
-docker build -f server/Dockerfile -t ghcr.io/scohoe/ownfm:0.1.0 .
+docker compose build
 docker compose config -q
+docker compose -f docker-compose.release.yml config -q
+bash scripts/smoke-container.sh ownfm-server:dev
+bash scripts/smoke-stack.sh docker-compose.yml local
 ```
 
-> Optional hardening: use `npm ci` instead of `npm install` in the Dockerfile
-> so builds are reproducible from the committed lockfiles.
+The container smoke test verifies authentication, throttling, and credential
+encryption. The stack smoke test boots all three services with non-default
+secrets and verifies server health, Icecast admin access, and Liquidsoap output.
 
 ### Where to publish
 
 | Registry | Pros | Cons |
 |---|---|---|
-| **GHCR** (`ghcr.io/scohoe/ownfm`) — recommended | Free public images, authenticates with the built-in `GITHUB_TOKEN`, version tags tied to git tags. | If the repo is private, you must manually make the package public once. |
+| **GHCR** (`ghcr.io/scohoe/ownfm`, `ownfm-icecast`, `ownfm-liquidsoap`) — recommended | Free public images, authenticates with the built-in `GITHUB_TOKEN`, version tags tied to git tags. | If the repo is private, make all three packages public once. |
 | Docker Hub | Familiar to many users; widely mirrored. | Separate account/token; anonymous pull rate limits; another secret to manage. |
 
 ### Automated publish on tags
 
-`.github/workflows/release.yml` (included) does this on every `v*` tag:
+`.github/workflows/release.yml` does this on every `v*` tag:
 
-- checks out the repo and sets up QEMU + Buildx (so **amd64 and arm64** are
-  published — useful for Raspberry Pi / ARM home servers),
+- verifies tag/version/changelog consistency, typechecks, tests, builds the app
+  and docs, validates both Compose files, smoke-tests the server and full stack,
+  and runs Android lint,
+- sets up QEMU + Buildx and publishes all three images for **amd64 and arm64**,
 - logs into GHCR with `GITHUB_TOKEN`,
-- tags the image with the version and `latest` using `docker/metadata-action`,
-- builds and pushes using `docker/build-push-action`,
-- creates the GitHub Release with generated notes.
+- tags each image with the version, major/minor, `latest` (stable tags only), and
+  commit SHA using `docker/metadata-action`,
+- pushes an SBOM and build provenance with each image,
+- pulls the published images and smoke-tests the standalone release Compose file,
+- creates the GitHub Release with generated notes and attaches the standalone
+  `docker-compose.release.yml` plus `.env.example` only after all checks succeed.
 
 Required repo settings: **Settings → Actions → General → Workflow permissions →
 Read and write permissions**, and (for a private repo)
-**Settings → Packages → ownfm → Change visibility → Public**.
+**Settings → Packages** → make `ownfm`, `ownfm-icecast`, and `ownfm-liquidsoap`
+**Public**.
 
-Users then consume a fixed version instead of building:
+Users consume a fixed version without building or cloning the repository:
 
 ```bash
-docker pull ghcr.io/scohoe/ownfm:0.1.0
+curl -fLO https://github.com/scohoe/ownfm/releases/download/v0.1.0/docker-compose.release.yml
+curl -fLO https://github.com/scohoe/ownfm/releases/download/v0.1.0/.env.example
+cp .env.example .env
+# Replace every required secret in .env.
+docker compose -f docker-compose.release.yml up -d
 ```
 
-### One important caveat for a true one-file install
+### Standalone deployment
 
-The Compose stack currently mounts two engine config files from the repo:
-
-- `engine/icecast.xml` → Icecast
-- `engine/supervise.sh` → Liquidsoap
-
-So "copy one compose file and run" won't work until those configs travel with
-the image. Pick one:
-
-1. **Keep the documented flow** — users `git clone` the repo (current quick
-   start). Simplest, works today.
-2. **Bake engine configs into published images** — create an `ownfm-icecast`
-   and/or `ownfm-liquidsoap` image with the config files copied in, then drop
-   the bind mounts. Best long-term UX.
-3. **Ship a downloadable bundle** (compose + `engine/` folder as a zip/tar)
-   attached to each Release.
+`docker-compose.release.yml` contains no build contexts or host bind mounts. All
+engine assets travel inside the published sidecar images; only the two persistent
+named volumes are mounted. A separate `.env` file is still required so operators
+can configure secrets, URLs, and ports.
 
 ---
 
@@ -197,10 +201,10 @@ cd android
 
 ## 6. After publishing
 
-- Update the version pill in `site/index.html` (`v0.1.0`) and redeploy the
+- Verify the version pill in `site/index.html` (`v0.1.0`) and redeploy the
   landing page. The download buttons already point at
   `/releases/latest`, so they start working the moment the Release is public.
-- Add the published image tag to `docs/deployment.md`.
+- Verify all three published image tags in `docs/deployment.md`.
 - Announce the release and watch Issues for install/setup problems.
 - Fix forward with `v0.1.1` patches; don't retag or overwrite a published image
   version.
@@ -210,8 +214,8 @@ cd android
 ## TL;DR — recommended order
 
 1. **GPL-3.0 is in place** (`LICENSE` + README + site footer).
-2. Commit everything, bump versions to `0.1.0`, green CI, clean-clone smoke test.
-3. Push tag `v0.1.0` → the release workflow publishes the GHCR image and
-   creates the GitHub Release.
-4. Make the GHCR package public; attach the Android APK.
+2. Commit everything, verify all versions are `0.1.0`, green CI, clean-clone smoke test.
+3. Push tag `v0.1.0` → the release workflow publishes all three GHCR images,
+   smoke-tests the standalone stack, and creates the GitHub Release.
+4. Make all three GHCR packages public; attach the Android APK.
 5. Update the landing page version and redeploy; share the link.

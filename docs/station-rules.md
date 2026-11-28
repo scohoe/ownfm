@@ -1,3 +1,10 @@
+---
+title: "Station rules"
+description: "Build stations with include and exclude rules, weights, and caps."
+sidebar_label: "Station rules"
+sidebar_position: 1
+---
+
 # OwnFM — Station rules authoring guide
 
 Stations are defined by `StationRules` (see [schema.md](schema.md)). This guide
@@ -141,6 +148,7 @@ Returns pool info + a 10-track sample without creating a station.
 - Start with a preset, then refine.
 - Use `all` + `exclude` for "everything except X".
 - Combine `recentlyAdded` with a genre for "new rock".
-- Keep `artistSeparation` <= 3 for small pools to avoid empty queues.
+- Keep `artistSeparation` at 3 or lower for small pools to avoid empty queues.
 - Use `/api/stations/:id/resolve` after edits to check pool health.
-- Broadcast stations cache only the first 8 tracks; keep pools reasonably sized.
+- Broadcast stations cache up to 200 pool tracks locally for Liquidsoap; keep
+  pools reasonably sized and monitor disk usage.

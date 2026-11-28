@@ -1,3 +1,10 @@
+---
+title: "Development guide"
+description: "Local setup, testing, documentation, and contribution workflow."
+sidebar_label: "Development"
+sidebar_position: 1
+---
+
 # OwnFM — Development guide
 
 ## Contents
@@ -6,6 +13,7 @@
 - [Repository](#repository)
 - [Server development](#server-development)
 - [Web development](#web-development)
+- [Documentation website](#documentation-website)
 - [Android development](#android-development)
 - [Engine development](#engine-development)
 - [Testing conventions](#testing-conventions)
@@ -25,7 +33,7 @@
 
 ## Repository
 
-Monorepo: `server/`, `web/`, `android/`, `engine/`, `docs/`.
+Monorepo: `server/`, `web/`, `android/`, `engine/`, `docs/`, and `docs-site/`.
 
 ## Server development
 
@@ -55,6 +63,24 @@ npm run dev         # vite dev server
 npm run preview     # preview built bundle
 ```
 
+## Documentation website
+
+The public docs are built with Docusaurus. Markdown source lives in `docs/`; the
+site configuration and theme live in `docs-site/`.
+
+```bash
+npm run docs:install
+npm run docs:dev       # http://localhost:3000/docs/
+npm run docs:build     # output: site/docs/
+npm run docs:serve     # preview the production build
+```
+
+Set `DOCS_URL` to the production origin before the final build so canonical URLs
+and the sitemap are correct. The build writes to `site/docs/`; upload the contents
+of `site/` to publish the landing page and documentation together. See
+[docs-site/README.md](https://github.com/scohoe/ownfm/blob/main/docs-site/README.md)
+for web-server examples.
+
 ## Android development
 
 ```bash
@@ -67,7 +93,8 @@ Open `android/` in Android Studio for Compose previews and device runs.
 
 ## Engine development
 
-See [engine/README.md](../engine/README.md). To test Liquidsoap in isolation:
+See the [engine README](https://github.com/scohoe/ownfm/blob/main/engine/README.md).
+To test Liquidsoap in isolation:
 
 ```bash
 docker exec ownfm-liquidsoap-1 sh -c 'timeout 15 liquidsoap /tmp/test.liq'
@@ -78,7 +105,7 @@ docker exec ownfm-liquidsoap-1 sh -c 'timeout 15 liquidsoap /tmp/test.liq'
 - Connector work ships fixture tests (recorded API payloads) — no live server.
 - Scheduler work ships unit tests for repeat windows, weights, pool guardrails.
 - Every milestone adds a `docker compose config -q` pass.
-- Server CI: typecheck + tests. Web CI: typecheck + build.
+- Server CI: typecheck + tests. Web CI: typecheck + build. Docs CI: typecheck + static build.
 
 ## Adding a connector
 
@@ -114,6 +141,7 @@ docker exec ownfm-liquidsoap-1 sh -c 'timeout 15 liquidsoap /tmp/test.liq'
 ```bash
 cd server && npm run typecheck && npm test && npm run build
 cd web && npm run typecheck && npm run build
+npm run docs:typecheck && npm run docs:build
 cd android && ./gradlew assembleDebug && ./gradlew lint
 docker compose up -d --build
 docker compose logs -f server

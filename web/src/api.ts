@@ -8,7 +8,10 @@ export function setToken(t: string | null) {
   else localStorage.removeItem("ownfm_token");
 }
 
-export async function api<T = any>(path: string, init: RequestInit = {}): Promise<T> {
+export async function api<T = any>(
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
   const headers: Record<string, string> = { ...(init.headers as any) };
   if (init.body) headers["Content-Type"] = "application/json";
   const t = getToken();

@@ -4,7 +4,9 @@ import { dirname } from "node:path";
 import { config } from "./config.js";
 
 const require = createRequire(import.meta.url);
-const { DatabaseSync } = require("node:sqlite") as { DatabaseSync: new (path: string) => any };
+const { DatabaseSync } = require("node:sqlite") as {
+  DatabaseSync: new (path: string) => any;
+};
 
 export interface Db {
   exec(sql: string): void;
@@ -22,6 +24,7 @@ export function openDb(path: string = config.dbPath): Db {
   }
   const db = new DatabaseSync(path) as Db;
   db.exec("PRAGMA journal_mode = WAL");
+  db.exec("PRAGMA secure_delete = ON");
   db.exec("PRAGMA foreign_keys = ON");
   migrate(db);
   return db;

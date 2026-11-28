@@ -7,14 +7,14 @@ import type { Connection } from "../connectors/types.js";
 import { ConnectionService } from "../connections/service.js";
 
 interface SessionState {
-  recentKeys: string[];       // most recent first, bounded
-  recentArtists: string[];    // most recent first, bounded by artistSeparation
+  recentKeys: string[]; // most recent first, bounded
+  recentArtists: string[]; // most recent first, bounded by artistSeparation
   loaded: boolean;
 }
 
 export interface PoolInfo {
   poolSize: number;
-  noRepeatCap: number;        // max noRepeatHours the pool can actually support
+  noRepeatCap: number; // max noRepeatHours the pool can actually support
   tracksPerHour: number;
   warning: string | null;
 }
@@ -33,7 +33,11 @@ export class Scheduler {
     return `${stationId}::${listenerId}`;
   }
 
-  private loadRecent(stationId: string, listenerId: string, hours: number): string[] {
+  private loadRecent(
+    stationId: string,
+    listenerId: string,
+    hours: number,
+  ): string[] {
     const since = new Date(Date.now() - hours * 3600 * 1000).toISOString();
     const rows = this.db
       .prepare(
@@ -48,7 +52,10 @@ export class Scheduler {
     return this.buildPoolForRules(station.rules);
   }
 
-  private async buildPoolForRules(rules: StationRules, connectionIds?: string[]): Promise<Track[]> {
+  private async buildPoolForRules(
+    rules: StationRules,
+    connectionIds?: string[],
+  ): Promise<Track[]> {
     const allConns = this.connections.list();
     const conns = connectionIds?.length
       ? allConns.filter((c) => connectionIds.includes(c.id))
@@ -65,7 +72,10 @@ export class Scheduler {
         const tracks = await connector.resolvePool(rules);
         all.push(...tracks);
       } catch (e) {
-        console.warn(`[scheduler] connector ${c.id} resolvePool failed:`, (e as Error).message);
+        console.warn(
+          `[scheduler] connector ${c.id} resolvePool failed:`,
+          (e as Error).message,
+        );
       }
     }
     // dedupe by key
@@ -88,7 +98,10 @@ export class Scheduler {
     return tracks;
   }
 
-  async resolveRules(rules: StationRules, connectionIds?: string[]): Promise<Track[]> {
+  async resolveRules(
+    rules: StationRules,
+    connectionIds?: string[],
+  ): Promise<Track[]> {
     return this.buildPoolForRules(rules, connectionIds);
   }
 
@@ -119,7 +132,11 @@ export class Scheduler {
     return { poolSize: pool.length, noRepeatCap: cap, tracksPerHour, warning };
   }
 
-  private getSession(stationId: string, listenerId: string, hours: number): SessionState {
+  private getSession(
+    stationId: string,
+    listenerId: string,
+    hours: number,
+  ): SessionState {
     const key = this.sessionKey(stationId, listenerId);
     let s = this.sessions.get(key);
     if (!s) {
@@ -176,14 +193,21 @@ export class Scheduler {
       session.recentKeys.unshift(pick.key);
       session.recentArtists.unshift(pick.artist);
       // bound recentKeys to effective window size estimate
-      const maxRecent = Math.max(1, Math.ceil(effectiveNoRepeat * info.tracksPerHour));
-      if (session.recentKeys.length > maxRecent) session.recentKeys.length = maxRecent;
-      if (session.recentArtists.length > Math.max(sep, 1) * 4) session.recentArtists.length = Math.max(sep, 1) * 4;
+      const maxRecent = Math.max(
+        1,
+        Math.ceil(effectiveNoRepeat * info.tracksPerHour),
+      );
+      if (session.recentKeys.length > maxRecent)
+        session.recentKeys.length = maxRecent;
+      if (session.recentArtists.length > Math.max(sep, 1) * 4)
+        session.recentArtists.length = Math.max(sep, 1) * 4;
 
       // persist
       try {
         this.db
-          .prepare("INSERT INTO play_history (station_id,listener_id,track_key,played_at) VALUES (?,?,?,?)")
+          .prepare(
+            "INSERT INTO play_history (station_id,listener_id,track_key,played_at) VALUES (?,?,?,?)",
+          )
           .run(station.id, listenerId, pick.key, new Date().toISOString());
       } catch {
         // ignore

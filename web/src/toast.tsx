@@ -1,8 +1,14 @@
 import React, { createContext, useCallback, useContext, useState } from "react";
 
 type ToastKind = "info" | "success" | "warn" | "error";
-interface Toast { id: number; kind: ToastKind; msg: string }
-interface Ctx { push: (msg: string, kind?: ToastKind) => void }
+interface Toast {
+  id: number;
+  kind: ToastKind;
+  msg: string;
+}
+interface Ctx {
+  push: (msg: string, kind?: ToastKind) => void;
+}
 
 const ToastContext = createContext<Ctx>({ push: () => {} });
 
@@ -18,11 +24,15 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <div className="toast-wrap" aria-live="polite">
         {toasts.map((t) => (
-          <div key={t.id} className={`toast ${t.kind}`} role="status">{t.msg}</div>
+          <div key={t.id} className={`toast ${t.kind}`} role="status">
+            {t.msg}
+          </div>
         ))}
       </div>
     </ToastContext.Provider>
   );
 }
 
-export function useToast() { return useContext(ToastContext); }
+export function useToast() {
+  return useContext(ToastContext);
+}

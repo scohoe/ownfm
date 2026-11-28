@@ -1,17 +1,32 @@
-import type { Connection, Connector, Genre, LibraryMeta, PlaylistRef, Track, StationRules } from "./types.js";
+import type {
+  Connection,
+  Connector,
+  Genre,
+  LibraryMeta,
+  PlaylistRef,
+  Track,
+  StationRules,
+} from "./types.js";
 
 export class JellyfinConnector implements Connector {
   readonly type = "jellyfin" as const;
   private conn: Connection;
   private userId: string | null = null;
 
-  constructor(conn: Connection) { this.conn = conn; }
+  constructor(conn: Connection) {
+    this.conn = conn;
+  }
 
-  private baseUrl(): string { return this.conn.baseUrl.replace(/\/+$/, ""); }
+  private baseUrl(): string {
+    return this.conn.baseUrl.replace(/\/+$/, "");
+  }
   private async ensureAuth(): Promise<string> {
     if (this.conn.auth.token) {
       if (!this.userId) {
-        try { const me = await this.request("/Users/Me"); this.userId = me.Id; } catch {}
+        try {
+          const me = await this.request("/Users/Me");
+          this.userId = me.Id;
+        } catch {}
       }
       return this.conn.auth.token;
     }
@@ -19,11 +34,18 @@ export class JellyfinConnector implements Connector {
       const res = await fetch(this.baseUrl() + "/Users/AuthenticateByName", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ Username: this.conn.auth.username, Pw: this.conn.auth.password }),
+        body: JSON.stringify({
+          Username: this.conn.auth.username,
+          Pw: this.conn.auth.password,
+        }),
       });
       if (!res.ok) throw new Error(`jellyfin auth failed: ${res.status}`);
       const data = await res.json();
-      this.conn.auth = { ...this.conn.auth, token: data.AccessToken, userId: data.User?.Id };
+      this.conn.auth = {
+        ...this.conn.auth,
+        token: data.AccessToken,
+        userId: data.User?.Id,
+      };
       this.userId = data.User?.Id ?? null;
       return data.AccessToken;
     }
@@ -38,7 +60,9 @@ export class JellyfinConnector implements Connector {
   }
   private async request(path: string): Promise<any> {
     const t = await this.ensureAuth();
-    const res = await fetch(this.baseUrl() + path, { headers: { "X-Emby-Token": t, "Content-Type": "application/json" } });
+    const res = await fetch(this.baseUrl() + path, {
+      headers: { "X-Emby-Token": t, "Content-Type": "application/json" },
+    });
     if (!res.ok) throw new Error(`jellyfin ${path} http ${res.status}`);
     return res.json();
   }
@@ -51,11 +75,17 @@ export class JellyfinConnector implements Connector {
     return this.userId!;
   }
 
-  async test(): Promise<{ ok: boolean; serverVersion?: string; error?: string }> {
+  async test(): Promise<{
+    ok: boolean;
+    serverVersion?: string;
+    error?: string;
+  }> {
     try {
       const info = await this.request("/System/Info");
       return { ok: true, serverVersion: info.Version };
-    } catch (e) { return { ok: false, error: (e as Error).message }; }
+    } catch (e) {
+      return { ok: false, error: (e as Error).message };
+    }
   }
 
   async getLibraryMeta(): Promise<LibraryMeta> {
@@ -64,32 +94,51 @@ export class JellyfinConnector implements Connector {
     // genres
     const gRes = await this.request(`/Genres?userId=${userId}&Recursive=true`);
     const genres: Genre[] = (gRes.Items ?? []).map((g: any) => ({
-      name: g.Name, albumCount: 0, songCount: g.ChildCount ?? 0,
+      name: g.Name,
+      albumCount: 0,
+      songCount: g.ChildCount ?? 0,
     }));
     // decades from items
     const decadesSet = new Set<number>();
     try {
-      const items = await this.request(`/Items?userId=${userId}&IncludeItemTypes=Audio&Recursive=true&Fields=ProductionYear&Limit=500`);
+      const items = await this.request(
+        `/Items?userId=${userId}&IncludeItemTypes=Audio&Recursive=true&Fields=ProductionYear&Limit=500`,
+      );
       for (const it of items.Items ?? []) {
         const y = Number(it.ProductionYear);
-        if (Number.isFinite(y) && y > 1900) decadesSet.add(Math.floor(y / 10) * 10);
+        if (Number.isFinite(y) && y > 1900)
+          decadesSet.add(Math.floor(y / 10) * 10);
       }
     } catch {}
     const decades = [...decadesSet].sort((a, b) => a - b);
     // playlists
     let playlists: PlaylistRef[] = [];
     try {
-      const pRes = await this.request(`/Items?userId=${userId}&IncludeItemTypes=Playlist&Recursive=true`);
+      const pRes = await this.request(
+        `/Items?userId=${userId}&IncludeItemTypes=Playlist&Recursive=true`,
+      );
       playlists = (pRes.Items ?? []).map((p: any) => ({
-        id: String(p.Id), name: p.Name, trackCount: p.ChildCount ?? 0,
+        id: String(p.Id),
+        name: p.Name,
+        trackCount: p.ChildCount ?? 0,
       }));
     } catch {}
     return { genres, decades, playlists };
   }
 
-  private async fetchItems(params: Record<string, string | number>): Promise<any[]> {
+  private async fetchItems(
+    params: Record<string, string | number>,
+  ): Promise<any[]> {
     const userId = await this.getUserId();
-    const qs = new URLSearchParams({ userId, IncludeItemTypes: "Audio", Recursive: "true", Fields: "Genres,ProductionYear,Album,Artists", ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])) });
+    const qs = new URLSearchParams({
+      userId,
+      IncludeItemTypes: "Audio",
+      Recursive: "true",
+      Fields: "Genres,ProductionYear,Album,Artists",
+      ...Object.fromEntries(
+        Object.entries(params).map(([k, v]) => [k, String(v)]),
+      ),
+    });
     const res = await this.request(`/Items?${qs.toString()}`);
     return res.Items ?? [];
   }
@@ -97,18 +146,34 @@ export class JellyfinConnector implements Connector {
   private toTrack(it: any): Track {
     const userData = it.UserData ?? {};
     return {
-      connId: this.conn.id, id: String(it.Id), key: `${this.conn.id}:${it.Id}`,
-      artist: (it.Artists?.[0] ?? it.AlbumArtist ?? "Unknown Artist"),
+      connId: this.conn.id,
+      id: String(it.Id),
+      key: `${this.conn.id}:${it.Id}`,
+      artist: it.Artists?.[0] ?? it.AlbumArtist ?? "Unknown Artist",
       album: it.Album ?? "Unknown Album",
       title: it.Name ?? "Unknown Title",
-      genre: (it.Genres?.[0] ?? ""),
+      genre: it.Genres?.[0] ?? "",
       year: it.ProductionYear != null ? Number(it.ProductionYear) : null,
-      durationSec: it.RunTimeTicks ? Math.round(it.RunTimeTicks / 10_000_000) : 0,
-      coverUrl: it.ImageTags?.Primary ? `${this.baseUrl()}/Items/${it.Id}/Images/Primary?maxHeight=300&api_key=${this.token()}` : null,
+      durationSec: it.RunTimeTicks
+        ? Math.round(it.RunTimeTicks / 10_000_000)
+        : 0,
+      coverUrl: it.ImageTags?.Primary
+        ? `${this.baseUrl()}/Items/${it.Id}/Images/Primary?maxHeight=300&api_key=${this.token()}`
+        : null,
       playUrl: `${this.baseUrl()}/Audio/${it.Id}/stream?static=true&api_key=${this.token()}`,
       playCount: Number(userData.PlayCount ?? it.PlayCount ?? 0),
-      rating: it.CommunityRating != null ? Number(it.CommunityRating) : (it.UserData?.Rating != null ? Number(it.UserData.Rating) : null),
-      bitrate: it.MediaSources?.[0]?.Bitrate != null ? Number(it.MediaSources[0].Bitrate) : (it.Bitrate != null ? Number(it.Bitrate) : null),
+      rating:
+        it.CommunityRating != null
+          ? Number(it.CommunityRating)
+          : it.UserData?.Rating != null
+            ? Number(it.UserData.Rating)
+            : null,
+      bitrate:
+        it.MediaSources?.[0]?.Bitrate != null
+          ? Number(it.MediaSources[0].Bitrate)
+          : it.Bitrate != null
+            ? Number(it.Bitrate)
+            : null,
       format: it.MediaSources?.[0]?.Container ?? it.Container ?? null,
       favorite: !!userData.IsFavorite,
       addedAt: it.DateCreated ?? null,
@@ -123,9 +188,14 @@ export class JellyfinConnector implements Connector {
     if (min == null && max == null) {
       const v = String(rule.value ?? "").trim();
       if (v && (v.includes("-") || v.includes(".."))) {
-        const parts = v.split(/-|\.\./).map((x) => x.trim()).filter(Boolean);
-        if (parts.length >= 1 && Number.isFinite(Number(parts[0]))) min = Number(parts[0]);
-        if (parts.length >= 2 && Number.isFinite(Number(parts[1]))) max = Number(parts[1]);
+        const parts = v
+          .split(/-|\.\./)
+          .map((x) => x.trim())
+          .filter(Boolean);
+        if (parts.length >= 1 && Number.isFinite(Number(parts[0])))
+          min = Number(parts[0]);
+        if (parts.length >= 2 && Number.isFinite(Number(parts[1])))
+          max = Number(parts[1]);
       } else if (/^>=/.test(v)) {
         const n = Number(v.replace(/^>=/, "").trim());
         if (Number.isFinite(n)) min = n;
@@ -140,7 +210,10 @@ export class JellyfinConnector implements Connector {
         if (Number.isFinite(n)) max = n - 1;
       } else if (v && v !== "*") {
         const n = Number(v);
-        if (Number.isFinite(n)) { min = n; max = n; }
+        if (Number.isFinite(n)) {
+          min = n;
+          max = n;
+        }
       }
     }
     return { min, max };
@@ -154,7 +227,10 @@ export class JellyfinConnector implements Connector {
     return true;
   }
 
-  private withinDays(dateStr: string | null | undefined, days: number): boolean {
+  private withinDays(
+    dateStr: string | null | undefined,
+    days: number,
+  ): boolean {
     if (!dateStr) return false;
     const d = new Date(dateStr).getTime();
     if (!Number.isFinite(d)) return false;
@@ -176,11 +252,18 @@ export class JellyfinConnector implements Connector {
           break;
         case "decade": {
           const d = Number(rule.value);
-          if (Number.isFinite(d)) items = await this.fetchItems({ MinYear: d, MaxYear: d + 9, Limit: 500 });
+          if (Number.isFinite(d))
+            items = await this.fetchItems({
+              MinYear: d,
+              MaxYear: d + 9,
+              Limit: 500,
+            });
           break;
         }
         case "playlist": {
-          const pl = await this.request(`/Playlists/${rule.value}/Items?userId=${await this.getUserId()}`);
+          const pl = await this.request(
+            `/Playlists/${rule.value}/Items?userId=${await this.getUserId()}`,
+          );
           items = pl.Items ?? [];
           break;
         }
@@ -202,7 +285,10 @@ export class JellyfinConnector implements Connector {
           break;
       }
     } catch (e) {
-      console.warn(`[jellyfin] rule ${rule.type}:${rule.value} failed:`, (e as Error).message);
+      console.warn(
+        `[jellyfin] rule ${rule.type}:${rule.value} failed:`,
+        (e as Error).message,
+      );
     }
 
     let tracks = items.map((it) => this.toTrack(it));
@@ -223,7 +309,9 @@ export class JellyfinConnector implements Connector {
         });
         break;
       case "year":
-        tracks = tracks.filter((t) => String(t.year) === String(rule.value).trim());
+        tracks = tracks.filter(
+          (t) => String(t.year) === String(rule.value).trim(),
+        );
         break;
       case "yearRange":
         tracks = tracks.filter((t) => this.inRange(t.year, rule));
@@ -233,9 +321,13 @@ export class JellyfinConnector implements Connector {
         break;
       case "format":
         tracks = tracks.filter((t) => {
-          const v = String(rule.value ?? "").trim().toLowerCase();
+          const v = String(rule.value ?? "")
+            .trim()
+            .toLowerCase();
           if (!v || v === "*") return true;
-          return String(t.format ?? "").toLowerCase().includes(v);
+          return String(t.format ?? "")
+            .toLowerCase()
+            .includes(v);
         });
         break;
       case "rating":
@@ -246,18 +338,23 @@ export class JellyfinConnector implements Connector {
         break;
       case "favorites":
         tracks = tracks.filter((t) => {
-          const v = String(rule.value ?? "").trim().toLowerCase();
-          if (v === "false" || v === "0" || rule.op === "not") return !t.favorite;
+          const v = String(rule.value ?? "")
+            .trim()
+            .toLowerCase();
+          if (v === "false" || v === "0" || rule.op === "not")
+            return !t.favorite;
           return !!t.favorite;
         });
         break;
       case "recentlyAdded": {
-        const days = rule.days ?? (Number(rule.value) > 0 ? Number(rule.value) : 30);
+        const days =
+          rule.days ?? (Number(rule.value) > 0 ? Number(rule.value) : 30);
         tracks = tracks.filter((t) => this.withinDays(t.addedAt, days));
         break;
       }
       case "recentlyPlayed": {
-        const days = rule.days ?? (Number(rule.value) > 0 ? Number(rule.value) : 30);
+        const days =
+          rule.days ?? (Number(rule.value) > 0 ? Number(rule.value) : 30);
         tracks = tracks.filter((t) => this.withinDays(t.lastPlayedAt, days));
         break;
       }
@@ -268,11 +365,14 @@ export class JellyfinConnector implements Connector {
   }
 
   async resolvePool(rules: StationRules): Promise<Track[]> {
-    const { resolvePoolForConnector } = await import("../stations/ruleResolver.js");
+    const { resolvePoolForConnector } =
+      await import("../stations/ruleResolver.js");
     return resolvePoolForConnector(this as any, rules);
   }
 
-  streamUrl(track: Track): string { return track.playUrl; }
+  streamUrl(track: Track): string {
+    return track.playUrl;
+  }
 }
 
 export function createJellyfinConnector(conn: Connection): Connector {

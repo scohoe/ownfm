@@ -36,5 +36,13 @@ server/data/
 *.sqlite-wal
 *.db
 
+# Docusaurus documentation site
+docs-site/node_modules/
+docs-site/build/
+docs-site/.docusaurus/
+
+# Generated documentation inside the upload-ready site
+site/docs/
+
 # TS build info
 *.tsbuildinfo

@@ -28,7 +28,9 @@ npm run build       # tsc
 - `src/app.ts` — Fastify app factory (`buildApp`)
 - `src/config.ts` — env config
 - `src/db.ts` — SQLite schema
-- `src/auth.ts` — auth (open mode vs JWT)
+- `src/auth.ts` — JWT authentication and admin authorization
+- `src/services/loginRateLimit.ts` — process-local API/OpenSubsonic login throttle
+- `src/connections/credentialCrypto.ts` — AES-256-GCM credential encryption
 - `src/connectors/*` — media-server connectors
 - `src/stations/*` — service, schema, scheduler, presets, rule resolver
 - `src/broadcast/*` — broadcast service (playlists, Liquidsoap config)

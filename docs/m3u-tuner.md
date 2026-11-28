@@ -1,4 +1,11 @@
-# Registering OwnFM broadcasts in Plex / Jellyfin (M5)
+---
+title: "M3U tuner setup"
+description: "Register OwnFM broadcasts in Plex, Jellyfin, and Subsonic clients."
+sidebar_label: "M3U tuner setup"
+sidebar_position: 2
+---
+
+# Registering OwnFM broadcasts in Plex / Jellyfin
 
 OwnFM broadcasts are standard Icecast MP3 streams: `http://<ownfm-host>:8000/<station>.mp3`.
 
@@ -28,3 +35,7 @@ Point the client at `http://<ownfm-host>:4550` with your OwnFM admin credentials
 - For personal (non-broadcast) stations, use the built-in web player or Android app.
 - Media-server stream URLs must be reachable from the Liquidsoap container for
   the broadcast to have audio.
+- In non-open mode, `/api/stations/:id/m3u` requires Bearer authentication.
+  Jellyfin and Plex tuner requests cannot attach that header directly, so use
+  open mode on a trusted network or configure a reverse proxy to add the header.
+  Alternatively, register the raw public Icecast URL for a single station.

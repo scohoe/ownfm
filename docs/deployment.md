@@ -1,3 +1,10 @@
+---
+title: "Deploy OwnFM"
+description: "Run OwnFM with Docker Compose and configure it for production."
+sidebar_label: "Deployment"
+sidebar_position: 1
+---
+
 # OwnFM — Deployment guide
 
 ## Contents
@@ -17,35 +24,82 @@
 ```bash
 git clone https://github.com/scohoe/ownfm.git
 cd ownfm
-cp .env.example .env   # edit values
+cp .env.example .env
+# Replace every placeholder password/secret before starting (use separate JWT/proxy/encryption keys).
 docker compose up -d --build
 ```
+
+The production container refuses unauthenticated open mode and default or
+placeholder secrets. Generate `JWT_SECRET` and `BROADCAST_PROXY_SECRET` separately
+with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
+Generate the credential key separately with
+`node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"`.
+
+### Deploy a published release
+
+The `0.1.0` release publishes AMD64/ARM64 images for the server, Icecast, and
+Liquidsoap. The Icecast/Liquidsoap images include the required configuration and
+supervisor, so a release deployment does not need a repository checkout or any
+`engine/` files:
+
+```bash
+curl -fLO https://github.com/scohoe/ownfm/releases/download/v0.1.0/docker-compose.release.yml
+curl -fLO https://github.com/scohoe/ownfm/releases/download/v0.1.0/.env.example
+cp .env.example .env
+# Replace every required secret in .env.
+docker compose -f docker-compose.release.yml up -d
+```
+
+`OWNFM_VERSION` selects the release tag (default `0.1.0`). The three GHCR packages
+must be public for anonymous pulls. Icecast 2.4.4 and Liquidsoap 2.4.6 are pinned
+by digest in the sidecar Dockerfiles.
 
 Services:
 - `server` — OwnFM API + web UI on port 4550.
 - `icecast` — broadcast mounts on port 8000.
 - `liquidsoap` — supervisor + Liquidsoap (restarts on `radio.liq` change).
 
-Volumes: `ownfm_data` (SQLite), `ownfm_playlists` (playlists + cache + liq config),
-`ownfm_icecast_logs`.
+Volumes: `ownfm_data` (SQLite) and `ownfm_playlists` (playlists + cache + liq config).
+The server runs as the non-root `node` user and exposes a `/healthz` health check.
+Icecast and Liquidsoap also have health checks; startup waits for Icecast readiness.
 
 ### Production checklist
 
-- Set `ADMIN_PASSWORD` (non-empty) to leave open mode.
-- Set a strong, unique `JWT_SECRET`.
+- Set a strong `ADMIN_PASSWORD`; production rejects empty and placeholder values.
+- Set a unique `JWT_SECRET` of at least 32 characters.
+- Set a separate `BROADCAST_PROXY_SECRET` of at least 24 characters; fallback
+  Liquidsoap URLs carry this capability, while unauthenticated proxy requests are rejected.
+- Set `CREDENTIALS_ENCRYPTION_KEY` to canonical base64 encoding exactly 32 bytes.
+  Media-server usernames, passwords, and tokens are encrypted with AES-256-GCM;
+  existing plaintext rows migrate automatically on startup. Back up this key
+  separately from the database—without it, stored credentials cannot be recovered.
+- Keep `LOGIN_RATE_LIMIT_MAX_ATTEMPTS` (default 5) and
+  `LOGIN_RATE_LIMIT_WINDOW_SEC` (default 900) at sensible values. Failed API and
+  OpenSubsonic logins are limited per client IP and username; excess attempts
+  receive HTTP 429 with `Retry-After`.
 - Set `ICECAST_SOURCE_PASSWORD` and `ICECAST_ADMIN_PASSWORD` away from defaults.
+  The source password is passed to both Icecast and Liquidsoap.
+- Keep the API behind TLS; settings and user-management endpoints require an
+  administrator token when authentication is enabled.
 - Set `ICECAST_PUBLIC_URL` to the public URL clients will use (e.g.
   `https://radio.example.com`).
 - Put a reverse proxy (Caddy/nginx/Traefik) in front for TLS; forward `/` to
-  the server and `/` on port 8000 (or a path) to Icecast.
+  the server and `/` on port 8000 (or a path) to Icecast. Set `TRUST_PROXY=true`
+  only when the server is reachable exclusively through that trusted proxy, so
+  login throttling uses the real client address rather than the proxy address.
 - Back up `ownfm_data` volume (SQLite) and `ownfm_playlists` (cached tracks can
   be regenerated).
 - Keep media-server URLs reachable from the containers (LAN IP or
   `host.docker.internal`), not `localhost`.
 
+The login limiter is process-local and resets on restart. The supplied Compose
+stack runs one server process; multi-replica deployments need a shared rate-limit
+store to enforce one global limit.
+
 ### Environment variables
 
-See [.env.example](../.env.example) and [README.md](../README.md) §Configuration.
+See [.env.example](https://github.com/scohoe/ownfm/blob/main/.env.example) and the
+[README configuration section](https://github.com/scohoe/ownfm#configuration).
 
 ### Reverse proxy example (Caddy)
 
@@ -62,18 +116,36 @@ Set `ICECAST_PUBLIC_URL=https://stream.example.com`.
 
 ### Updating
 
+For a published release, set `OWNFM_VERSION` in `.env`, pull all three images,
+and recreate the services:
+
 ```bash
-git pull
-docker compose up -d --build
+docker compose -f docker-compose.release.yml pull
+docker compose -f docker-compose.release.yml up -d --no-build
 ```
 
-Broadcast playlists refresh automatically; cached tracks are reused.
+For a source checkout, use `git pull` followed by `docker compose up -d --build`.
+Broadcast playlists refresh automatically; cached tracks are reused. Keep the same
+`CREDENTIALS_ENCRYPTION_KEY` across upgrades; key rotation is not automatic, so
+changing it requires re-entering connection credentials.
+
+When upgrading from an older image that ran as root, existing named volumes may
+need a one-time ownership migration (skip this for fresh installations):
+
+```bash
+docker compose run --rm --user root --entrypoint sh server -c "chown -R node:node /data /playlists"
+```
 
 ### Tear down
 
 ```bash
+# Source-checkout stack:
 docker compose down          # keep data
 docker compose down -v      # also remove volumes (destructive)
+
+# Or, when using the standalone release file:
+docker compose -f docker-compose.release.yml down
+docker compose -f docker-compose.release.yml down -v
 ```
 
 ## Standalone (dev, no Docker)
@@ -101,13 +173,32 @@ Android: open `android/` in Android Studio; `./gradlew assembleDebug`.
 ## CI
 
 `.github/workflows/ci.yml` runs:
-- repo checks (README, docs/plan.md present)
-- `docker compose config -q`
-- server typecheck + tests (if package.json present)
+- Prettier formatting check
+- repo and release-version consistency checks
+- development and standalone release Compose validation
+- server typecheck + tests
 - web typecheck + build
-- android lint
+- docs typecheck + build
+- all three production image builds + server and full-stack smoke tests
+- Android lint
 
 ## Backups
 
-- SQLite DB: `docker compose exec server sqlite3 /data/ownfm.sqlite ".backup /data/backup.sqlite"` then copy out, or stop and copy the volume.
-- Playlists/cache: optional; regenerated from the media server.
+When using the standalone release file, add `-f docker-compose.release.yml` to
+the Compose commands below.
+
+- SQLite DB: create a consistent backup with the Node runtime already in the image,
+  then copy it to the host:
+
+  ```bash
+  docker compose exec server rm -f /data/ownfm-backup.sqlite
+  docker compose exec server node --input-type=module -e "import { DatabaseSync } from 'node:sqlite'; const db = new DatabaseSync(process.env.DATABASE_PATH); db.exec(\"VACUUM INTO '/data/ownfm-backup.sqlite'\"); db.close();"
+  docker compose cp server:/data/ownfm-backup.sqlite ./ownfm-backup.sqlite
+  docker compose exec server rm /data/ownfm-backup.sqlite
+  ```
+
+- Credential key: back up `CREDENTIALS_ENCRYPTION_KEY` separately in a secure
+  password manager or secrets vault. A database backup alone cannot restore
+  encrypted media credentials without it.
+- Playlists/cache: optional; regenerated from the media server. Do not delete the
+  cache while Liquidsoap is reading it unless broadcast is stopped first.

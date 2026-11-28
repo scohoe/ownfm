@@ -40,15 +40,44 @@ export interface AppSettings {
 }
 
 const DEFAULTS: AppSettings = {
-  stream: { bitrateKbps: 192, sampleRate: 44100, channels: 2, format: "mp3", tuneInBaseUrl: "" },
-  player: { autoplayBroadcast: true, defaultVolume: 1, showStreamUrl: true, theme: "radio", showAlbumArt: true, showHistory: true, showTuneInLink: true, showTrackProgress: true, showVolumeControls: true, layout: "horizontal", showStationDescription: true, showPoolTracks: true, showSearchLinks: true, albumArtAsBackground: true, backgroundBlurPx: 24, backgroundOverlay: 0.55, fadeTransition: true, fadeDurationMs: 600, showSettingsButton: true, tunerMotion: "animate" },
+  stream: {
+    bitrateKbps: 192,
+    sampleRate: 44100,
+    channels: 2,
+    format: "mp3",
+    tuneInBaseUrl: "",
+  },
+  player: {
+    autoplayBroadcast: true,
+    defaultVolume: 1,
+    showStreamUrl: true,
+    theme: "radio",
+    showAlbumArt: true,
+    showHistory: true,
+    showTuneInLink: true,
+    showTrackProgress: true,
+    showVolumeControls: true,
+    layout: "horizontal",
+    showStationDescription: true,
+    showPoolTracks: true,
+    showSearchLinks: true,
+    albumArtAsBackground: true,
+    backgroundBlurPx: 24,
+    backgroundOverlay: 0.55,
+    fadeTransition: true,
+    fadeDurationMs: 600,
+    showSettingsButton: true,
+    tunerMotion: "animate",
+  },
 };
 
 export class SettingsService {
   constructor(private db: Db) {}
 
   get<K extends keyof AppSettings>(key: K): AppSettings[K] {
-    const row = this.db.prepare("SELECT value FROM settings WHERE key = ?").get(key) as { value: string } | undefined;
+    const row = this.db
+      .prepare("SELECT value FROM settings WHERE key = ?")
+      .get(key) as { value: string } | undefined;
     if (!row) return DEFAULTS[key];
     try {
       return { ...DEFAULTS[key], ...JSON.parse(row.value) } as AppSettings[K];
@@ -64,11 +93,16 @@ export class SettingsService {
     };
   }
 
-  set<K extends keyof AppSettings>(key: K, value: Partial<AppSettings[K]>): AppSettings[K] {
+  set<K extends keyof AppSettings>(
+    key: K,
+    value: Partial<AppSettings[K]>,
+  ): AppSettings[K] {
     const now = new Date().toISOString();
     const next = { ...this.get(key), ...value } as AppSettings[K];
     this.db
-      .prepare("INSERT OR REPLACE INTO settings (key,value,updated_at) VALUES (?,?,?)")
+      .prepare(
+        "INSERT OR REPLACE INTO settings (key,value,updated_at) VALUES (?,?,?)",
+      )
       .run(key, JSON.stringify(next), now);
     return next;
   }

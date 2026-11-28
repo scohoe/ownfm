@@ -1,16 +1,9 @@
 settings.log.level.set(3)
+settings.request.timeout.set(120.)
+settings.http.normalize_url.set(false)
 
-# Station: bmo-tester
-music_bmo_tester = playlist(mode="normal", reload=60, reload_mode="watch", "/playlists/bmo-tester.m3u")
-radio_bmo_tester = mksafe(music_bmo_tester)
-output.icecast(%mp3(bitrate=192, samplerate=44100, stereo=true), host="icecast", port=8000, password="hackme", mount="bmo-tester.mp3", name="OwnFM bmo-tester", radio_bmo_tester)
-
-# Station: jazz-radio
-music_jazz_radio = playlist(mode="normal", reload=60, reload_mode="watch", "/playlists/jazz-radio.m3u")
-radio_jazz_radio = mksafe(music_jazz_radio)
-output.icecast(%mp3(bitrate=192, samplerate=44100, stereo=true), host="icecast", port=8000, password="hackme", mount="jazz-radio.mp3", name="OwnFM jazz-radio", radio_jazz_radio)
-
-# Station: test-1
-music_test_1 = playlist(mode="normal", reload=60, reload_mode="watch", "/playlists/test-1.m3u")
-radio_test_1 = mksafe(music_test_1)
-output.icecast(%mp3(bitrate=192, samplerate=44100, stereo=true), host="icecast", port=8000, password="hackme", mount="test-1.mp3", name="OwnFM test-1", radio_test_1)
+# Default single-station config. OwnFM regenerates /playlists/radio.liq with one
+# output per active broadcast station as soon as the server starts.
+music = playlist(mode="normal", reload=0, reload_mode="watch", "/playlists/station.m3u")
+radio = mksafe(music)
+output.icecast(%mp3(bitrate=192, samplerate=44100, stereo=true), host="icecast", port=8000, password=environment.get('ICECAST_SOURCE_PASSWORD'), mount="station.mp3", name="OwnFM", radio)

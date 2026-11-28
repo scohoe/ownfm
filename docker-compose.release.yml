@@ -1,0 +1,75 @@
+name: ownfm
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  server:
+    image: ghcr.io/scohoe/ownfm:${OWNFM_VERSION:-0.1.0}
+    logging: *default-logging
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    ports:
+      - "${SERVER_PORT:-4550}:4550"
+    environment:
+      SERVER_PORT: "4550"
+      DATABASE_PATH: "${DATABASE_PATH:-/data/ownfm.sqlite}"
+      DATA_DIR: "${DATA_DIR:-/data}"
+      PLAYLIST_DIR: "${PLAYLIST_DIR:-/playlists}"
+      ICECAST_PUBLIC_URL: "${ICECAST_PUBLIC_URL:-http://localhost:8000}"
+      SERVER_INTERNAL_URL: "${SERVER_INTERNAL_URL:-http://server:4550}"
+      ICECAST_INTERNAL_URL: "${ICECAST_INTERNAL_URL:-http://icecast:8000}"
+      ICECAST_ADMIN_PASSWORD: "${ICECAST_ADMIN_PASSWORD:-admin}"
+      ICECAST_SOURCE_PASSWORD: "${ICECAST_SOURCE_PASSWORD:-hackme}"
+      PLAYLIST_REFRESH_MINUTES: "${PLAYLIST_REFRESH_MINUTES:-10}"
+      ADMIN_USER: ${ADMIN_USER:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      JWT_SECRET: ${JWT_SECRET:-ownfm-dev-secret-change-me}
+      BROADCAST_PROXY_SECRET: ${BROADCAST_PROXY_SECRET:-}
+      CREDENTIALS_ENCRYPTION_KEY: ${CREDENTIALS_ENCRYPTION_KEY:-}
+      JWT_TTL_SEC: ${JWT_TTL_SEC:-604800}
+      LOGIN_RATE_LIMIT_MAX_ATTEMPTS: ${LOGIN_RATE_LIMIT_MAX_ATTEMPTS:-5}
+      LOGIN_RATE_LIMIT_WINDOW_SEC: ${LOGIN_RATE_LIMIT_WINDOW_SEC:-900}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+    volumes:
+      - ownfm_data:/data
+      - ownfm_playlists:/playlists
+    depends_on:
+      icecast:
+        condition: service_healthy
+    restart: unless-stopped
+
+  icecast:
+    image: ghcr.io/scohoe/ownfm-icecast:${OWNFM_VERSION:-0.1.0}
+    logging: *default-logging
+    ports:
+      - "${ICECAST_PORT:-8000}:8000"
+    environment:
+      ICECAST_SOURCE_PASSWORD: "${ICECAST_SOURCE_PASSWORD:-hackme}"
+      ICECAST_ADMIN_PASSWORD: "${ICECAST_ADMIN_PASSWORD:-admin}"
+      ICECAST_HOSTNAME: "${ICECAST_HOSTNAME:-localhost}"
+    restart: unless-stopped
+
+  liquidsoap:
+    image: ghcr.io/scohoe/ownfm-liquidsoap:${OWNFM_VERSION:-0.1.0}
+    logging: *default-logging
+    depends_on:
+      icecast:
+        condition: service_healthy
+    volumes:
+      - ownfm_playlists:/playlists:ro
+    environment:
+      ICECAST_SOURCE_PASSWORD: "${ICECAST_SOURCE_PASSWORD:-hackme}"
+    restart: unless-stopped
+
+volumes:
+  ownfm_data:
+  ownfm_playlists:

@@ -29,8 +29,8 @@ export interface Connection {
 
 export interface Track {
   connId: string;
-  id: string;            // server-side track id
-  key: string;           // `${connId}:${id}` unique key used by scheduler
+  id: string; // server-side track id
+  key: string; // `${connId}:${id}` unique key used by scheduler
   artist: string;
   album: string;
   title: string;
@@ -38,10 +38,10 @@ export interface Track {
   year: number | null;
   durationSec: number;
   coverUrl: string | null;
-  playUrl: string;       // direct stream URL (may be proxied later)
+  playUrl: string; // direct stream URL (may be proxied later)
   playCount: number;
   rating: number | null;
-  weight?: number;       // selection weight (station rules), default 1
+  weight?: number; // selection weight (station rules), default 1
   // extended metadata for rule filtering
   bitrate?: number | null;
   format?: string | null;
@@ -64,38 +64,48 @@ export interface PlaylistRef {
 
 export interface LibraryMeta {
   genres: Genre[];
-  decades: number[];     // e.g. [1970, 1980, ...]
+  decades: number[]; // e.g. [1970, 1980, ...]
   playlists: PlaylistRef[];
 }
 
 export type RuleType =
-  | "genre" | "artist" | "album" | "track"
-  | "decade" | "year" | "yearRange"
-  | "playlist" | "all"
-  | "bitrate" | "format"
-  | "rating" | "playCount"
-  | "favorites" | "recentlyAdded" | "recentlyPlayed";
+  | "genre"
+  | "artist"
+  | "album"
+  | "track"
+  | "decade"
+  | "year"
+  | "yearRange"
+  | "playlist"
+  | "all"
+  | "bitrate"
+  | "format"
+  | "rating"
+  | "playCount"
+  | "favorites"
+  | "recentlyAdded"
+  | "recentlyPlayed";
 
 export interface RuleSpec {
   type: RuleType;
-  value: string;         // genre name / artist name / decade like "1980" / playlist id / "*" for all
-  weight: number;        // selection weight, >= 0.1
+  value: string; // genre name / artist name / decade like "1980" / playlist id / "*" for all
+  weight: number; // selection weight, >= 0.1
   // optional filter bounds / params (for range-style rules)
   min?: number | null;
   max?: number | null;
   op?: "eq" | "gte" | "lte" | "gt" | "lt" | "between" | "contains";
-  limit?: number;        // per-rule track cap
-  cap?: number;          // alias for limit
-  days?: number;         // recency window in days
+  limit?: number; // per-rule track cap
+  cap?: number; // alias for limit
+  days?: number; // recency window in days
 }
 
 export interface RuleGroup {
   id?: string;
-  mode: "and" | "or";    // how rules in this group combine
+  mode: "and" | "or"; // how rules in this group combine
   rules: RuleSpec[];
-  weight?: number;       // group weight multiplier
-  limit?: number;        // group track cap
-  cap?: number;           // alias for limit
+  weight?: number; // group weight multiplier
+  limit?: number; // group track cap
+  cap?: number; // alias for limit
 }
 
 export interface StationRules {
@@ -107,9 +117,9 @@ export interface StationRules {
   // how top-level groups (or flat include rules) combine: "or" (union, default) or "and" (intersection)
   groupCombine?: "and" | "or";
   includeMode?: "and" | "or"; // alias for groupCombine
-  combine?: "and" | "or";     // alias for groupCombine
-  artistSeparation: number;   // how many recent picks must not share an artist
-  noRepeatHours: number;      // hours a track won't repeat
+  combine?: "and" | "or"; // alias for groupCombine
+  artistSeparation: number; // how many recent picks must not share an artist
+  noRepeatHours: number; // hours a track won't repeat
   crossfadeSec: number;
   // reserved for later milestones (idents, dayparting) — optional, off by default
   dayparting?: { hours: number[]; overrides: Partial<StationRules> }[];

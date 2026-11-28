@@ -53,6 +53,29 @@ describe("OwnFM API (M1)", () => {
     expect(meta.json().genres[0].name).toBe("Rock");
   });
 
+  it("never returns stored media credentials from connection APIs", async () => {
+    const create = await app.inject({
+      method: "POST", url: "/api/connections",
+      payload: { type: "subsonic", name: "private", baseUrl: "http://localhost:4533", auth: { username: "u", password: "do-not-return-this" } },
+    });
+    expect(create.statusCode).toBe(201);
+    expect(create.json().auth).toEqual({});
+    expect(create.json().authConfigured).toBe(true);
+    const id = create.json().id;
+
+    for (const response of [
+      await app.inject({ method: "GET", url: "/api/connections" }),
+      await app.inject({ method: "GET", url: `/api/connections/${id}` }),
+      await app.inject({ method: "PATCH", url: `/api/connections/${id}`, payload: { name: "renamed" } }),
+    ]) {
+      expect(response.body).not.toContain("do-not-return-this");
+      expect(response.body).not.toContain('"password"');
+    }
+
+    const tested = await app.inject({ method: "POST", url: `/api/connections/${id}/test` });
+    expect(tested.json().ok).toBe(true);
+  });
+
   it("station CRUD + resolve + personal", async () => {
     const c = await app.inject({
       method: "POST", url: "/api/connections",
@@ -119,6 +142,40 @@ describe("OwnFM API (M1)", () => {
     expect(refresh.json().trackCount).toBe(TRACKS.length);
 
     rmSync(playlistDir, { recursive: true, force: true });
+  });
+
+  it("uses collision-free broadcast slugs in stream, M3U, and REST URLs", async () => {
+    const makeStation = async (name: string) => {
+      const created = await app.inject({
+        method: "POST", url: "/api/stations",
+        payload: {
+          name, mode: "broadcast",
+          rules: { include: [{ type: "all", value: "*", weight: 1 }], exclude: [], artistSeparation: 1, noRepeatHours: 1, crossfadeSec: 0 },
+        },
+      });
+      expect(created.statusCode).toBe(201);
+      return created.json();
+    };
+    const first = await makeStation("My Station");
+    const second = await makeStation("my-station!");
+
+    const firstStream = await app.inject({ method: "GET", url: `/api/stations/${first.id}/stream` });
+    const secondStream = await app.inject({ method: "GET", url: `/api/stations/${second.id}/stream` });
+    expect(firstStream.json().slug).toBe("my-station");
+    expect(secondStream.json().slug).toMatch(/^my-station-[a-f0-9]{6}$/);
+
+    const firstM3u = await app.inject({ method: "GET", url: `/api/stations/${first.id}/m3u` });
+    const secondM3u = await app.inject({ method: "GET", url: `/api/stations/${second.id}/m3u` });
+    expect(firstM3u.body).toContain(firstStream.json().url);
+    expect(secondM3u.body).toContain(secondStream.json().url);
+
+    const rest = await app.inject({ method: "GET", url: "/rest/getInternetRadioStations" });
+    expect(rest.statusCode, rest.body).toBe(200);
+    const internetRadio = rest.json()["subsonic-response"].internetRadioStations?.internetRadioStation;
+    expect(internetRadio, rest.body).toBeDefined();
+    const urls = internetRadio.map((entry: any) => entry.streamUrl);
+    expect(urls).toContain(firstStream.json().url);
+    expect(urls).toContain(secondStream.json().url);
   });
 
   it("rest internet radio stations + m3u export", async () => {

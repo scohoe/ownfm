@@ -7,17 +7,16 @@ All notable changes to OwnFM are documented here. Format follows
 ## [Unreleased]
 
 ### In progress
+
 - M7: Emby connector, dayparting, RDS metadata, top-of-hour idents.
 - Android standalone mode parity: direct media-server login, on-device
   scheduler, and TV/Leanback UX.
-- User accounts, per-user player settings, auth hardening.
+- Password reset, per-user player settings, and credential-key rotation.
 
-## [0.1.0] — first public preview
-
-> Rename this section to `## [0.1.0] - YYYY-MM-DD` on release day and add a
-> short "Added / Changed / Fixed" split using the entries below.
+## [0.1.0] - 2026-11-28 — first public preview
 
 ### Added
+
 - Multi-backend connectors: Subsonic/OpenSubsonic (Navidrome, etc.), Jellyfin,
   and Plex with plex.tv OAuth.
 - User-created stations from genre presets or a weighted AND/OR rules editor.
@@ -31,8 +30,32 @@ All notable changes to OwnFM are documented here. Format follows
 - Docker Compose stack: API + web UI, Liquidsoap, and Icecast.
 
 ### Changed
+
 - Stabilized broadcast streaming and improved player UX.
+- Production image now uses locked dependencies, runs as a non-root user, and
+  includes a health check.
+- Compose supports published release images and pinned, multi-architecture
+  Icecast/Liquidsoap sidecars.
+- Releases include self-contained sidecar images and a standalone Compose file;
+  deployment no longer requires repository engine files or host bind mounts.
 
 ### Fixed
+
 - MediaRouteButton translucent-background crash on Android.
 - Default station sections now show players at the top.
+- Broadcast ICY metadata now stays synchronized and matches the correct mount.
+- Interrupted track-cache downloads no longer leave partial files in rotation.
+
+### Security
+
+- Production startup rejects open mode and default or placeholder secrets.
+- Settings, user-management, and connection-administration APIs require an
+  administrator token; stored media credentials are not returned by the API.
+- The Liquidsoap fallback proxy requires a dedicated capability in production.
+- Media-server credentials are encrypted at rest with AES-256-GCM and a
+  production-required key; existing plaintext rows migrate automatically.
+- API and OpenSubsonic authentication failures are throttled per client IP and
+  username, returning HTTP 429 with `Retry-After` after the configured limit.
+
+[Unreleased]: https://github.com/scohoe/ownfm/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/scohoe/ownfm/releases/tag/v0.1.0

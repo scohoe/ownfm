@@ -1,0 +1,16 @@
+# syntax=docker/dockerfile:1
+
+FROM savonet/liquidsoap:v2.4.6@sha256:63966c36c5ea208ba56fac787e955502b348eb00c5c32cdd134ee5ec1d20de53
+
+COPY engine/supervise.sh /supervise.sh
+COPY LICENSE /usr/share/licenses/ownfm/LICENSE
+
+LABEL org.opencontainers.image.title="OwnFM Liquidsoap" \
+      org.opencontainers.image.description="OwnFM broadcast sidecar with a graceful Liquidsoap supervisor" \
+      org.opencontainers.image.source="https://github.com/scohoe/ownfm"
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD pidof liquidsoap
+
+ENTRYPOINT ["/bin/sh"]
+CMD ["/supervise.sh"]

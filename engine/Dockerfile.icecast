@@ -1,0 +1,16 @@
+# syntax=docker/dockerfile:1
+
+FROM libretime/icecast:2.4.4@sha256:4d1bbd78461c867871d626db97472eb10794f3f164f38e3844fba06dd9cad9ac
+
+COPY engine/icecast.xml /tmp/ownfm-icecast.xml
+COPY engine/icecast-entrypoint.sh /usr/local/bin/ownfm-icecast-entrypoint.sh
+COPY LICENSE /usr/share/licenses/ownfm/LICENSE
+
+LABEL org.opencontainers.image.title="OwnFM Icecast" \
+      org.opencontainers.image.description="OwnFM broadcast sidecar with runtime-rendered Icecast credentials" \
+      org.opencontainers.image.source="https://github.com/scohoe/ownfm"
+
+HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=5 \
+  CMD pidof icecast
+
+ENTRYPOINT ["/bin/sh", "/usr/local/bin/ownfm-icecast-entrypoint.sh"]

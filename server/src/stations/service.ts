@@ -34,12 +34,16 @@ export class StationService {
   constructor(private db: Db) {}
 
   list(): Station[] {
-    const rows = this.db.prepare("SELECT * FROM stations ORDER BY created_at DESC").all() as unknown as StationRow[];
+    const rows = this.db
+      .prepare("SELECT * FROM stations ORDER BY created_at DESC")
+      .all() as unknown as StationRow[];
     return rows.map(rowToStation);
   }
 
   get(id: string): Station | null {
-    const r = this.db.prepare("SELECT * FROM stations WHERE id = ?").get(id) as unknown as StationRow | undefined;
+    const r = this.db
+      .prepare("SELECT * FROM stations WHERE id = ?")
+      .get(id) as unknown as StationRow | undefined;
     return r ? rowToStation(r) : null;
   }
 
@@ -58,14 +62,31 @@ export class StationService {
         `INSERT INTO stations (id,name,mode,description,artwork,rules_json,active,created_at,updated_at)
          VALUES (?,?,?,?,?,?,?,?,?)`,
       )
-      .run(id, input.name, input.mode, input.description, input.artwork, JSON.stringify(input.rules), input.active ? 1 : 0, now, now);
+      .run(
+        id,
+        input.name,
+        input.mode,
+        input.description,
+        input.artwork,
+        JSON.stringify(input.rules),
+        input.active ? 1 : 0,
+        now,
+        now,
+      );
     return this.get(id)!;
   }
 
-  patch(id: string, patch: Partial<{
-    name: string; mode: Station["mode"]; description: string; artwork: string | null;
-    rules: StationRules; active: boolean;
-  }>): Station | null {
+  patch(
+    id: string,
+    patch: Partial<{
+      name: string;
+      mode: Station["mode"];
+      description: string;
+      artwork: string | null;
+      rules: StationRules;
+      active: boolean;
+    }>,
+  ): Station | null {
     const cur = this.get(id);
     if (!cur) return null;
     const now = new Date().toISOString();
@@ -81,7 +102,16 @@ export class StationService {
       .prepare(
         `UPDATE stations SET name=?,mode=?,description=?,artwork=?,rules_json=?,active=?,updated_at=? WHERE id=?`,
       )
-      .run(next.name, next.mode, next.description, next.artwork, JSON.stringify(next.rules), next.active ? 1 : 0, now, id);
+      .run(
+        next.name,
+        next.mode,
+        next.description,
+        next.artwork,
+        JSON.stringify(next.rules),
+        next.active ? 1 : 0,
+        now,
+        id,
+      );
     return this.get(id);
   }
 

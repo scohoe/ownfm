@@ -44,7 +44,11 @@ export class UserService {
   constructor(private db: Db) {}
 
   list(): User[] {
-    const rows = this.db.prepare("SELECT id,username,role,created_at,updated_at FROM users ORDER BY created_at ASC").all() as unknown as UserRow[];
+    const rows = this.db
+      .prepare(
+        "SELECT id,username,role,created_at,updated_at FROM users ORDER BY created_at ASC",
+      )
+      .all() as unknown as UserRow[];
     return rows.map((r) => ({
       id: r.id,
       username: r.username,
@@ -55,7 +59,11 @@ export class UserService {
   }
 
   get(id: string): User | null {
-    const r = this.db.prepare("SELECT id,username,role,created_at,updated_at FROM users WHERE id = ?").get(id) as unknown as UserRow | undefined;
+    const r = this.db
+      .prepare(
+        "SELECT id,username,role,created_at,updated_at FROM users WHERE id = ?",
+      )
+      .get(id) as unknown as UserRow | undefined;
     if (!r) return null;
     return {
       id: r.id,
@@ -67,7 +75,9 @@ export class UserService {
   }
 
   getWithHash(id: string): (User & { passwordHash: string }) | null {
-    const r = this.db.prepare("SELECT * FROM users WHERE id = ?").get(id) as unknown as UserRow | undefined;
+    const r = this.db
+      .prepare("SELECT * FROM users WHERE id = ?")
+      .get(id) as unknown as UserRow | undefined;
     if (!r) return null;
     return {
       id: r.id,
@@ -80,7 +90,9 @@ export class UserService {
   }
 
   getByUsername(username: string): (User & { passwordHash: string }) | null {
-    const r = this.db.prepare("SELECT * FROM users WHERE username = ?").get(username) as unknown as UserRow | undefined;
+    const r = this.db
+      .prepare("SELECT * FROM users WHERE username = ?")
+      .get(username) as unknown as UserRow | undefined;
     if (!r) return null;
     return {
       id: r.id,
@@ -92,12 +104,25 @@ export class UserService {
     };
   }
 
-  create(input: { username: string; password: string; role?: "admin" | "user" }): User {
+  create(input: {
+    username: string;
+    password: string;
+    role?: "admin" | "user";
+  }): User {
     const now = new Date().toISOString();
     const id = newId();
     this.db
-      .prepare("INSERT INTO users (id,username,password_hash,role,created_at,updated_at) VALUES (?,?,?,?,?,?)")
-      .run(id, input.username, hashPassword(input.password), input.role ?? "user", now, now);
+      .prepare(
+        "INSERT INTO users (id,username,password_hash,role,created_at,updated_at) VALUES (?,?,?,?,?,?)",
+      )
+      .run(
+        id,
+        input.username,
+        hashPassword(input.password),
+        input.role ?? "user",
+        now,
+        now,
+      );
     return this.get(id)!;
   }
 
@@ -108,13 +133,17 @@ export class UserService {
 
   setPassword(id: string, password: string): boolean {
     const now = new Date().toISOString();
-    const info = this.db.prepare("UPDATE users SET password_hash=?, updated_at=? WHERE id=?").run(hashPassword(password), now, id);
+    const info = this.db
+      .prepare("UPDATE users SET password_hash=?, updated_at=? WHERE id=?")
+      .run(hashPassword(password), now, id);
     return info.changes > 0;
   }
 
   setRole(id: string, role: "admin" | "user"): boolean {
     const now = new Date().toISOString();
-    const info = this.db.prepare("UPDATE users SET role=?, updated_at=? WHERE id=?").run(role, now, id);
+    const info = this.db
+      .prepare("UPDATE users SET role=?, updated_at=? WHERE id=?")
+      .run(role, now, id);
     return info.changes > 0;
   }
 
@@ -122,14 +151,24 @@ export class UserService {
     const u = this.getByUsername(username);
     if (!u) return null;
     if (!verifyPassword(password, u.passwordHash)) return null;
-    return { id: u.id, username: u.username, role: u.role, createdAt: u.createdAt, updatedAt: u.updatedAt };
+    return {
+      id: u.id,
+      username: u.username,
+      role: u.role,
+      createdAt: u.createdAt,
+      updatedAt: u.updatedAt,
+    };
   }
 
   /** Seed an admin account from env vars if none exist. Returns true if seeded. */
   seedFromEnv(adminUser: string, adminPassword: string): boolean {
     if (!adminPassword) return false;
     if (this.list().length > 0) return false;
-    this.create({ username: adminUser, password: adminPassword, role: "admin" });
+    this.create({
+      username: adminUser,
+      password: adminPassword,
+      role: "admin",
+    });
     return true;
   }
 }

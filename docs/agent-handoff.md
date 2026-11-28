@@ -152,8 +152,8 @@ Station id currently used: `b12d9981-1e4f-4006-90f3-174e1f0edef9` (`Dfwdrive`, P
 1. `localhost` inside a container ≠ host; use LAN IP / `host.docker.internal`.
 2. Fastify 400 on empty bodies with `Content-Type: application/json`; omit the header when no body.
 3. `node:sqlite` is experimental but works on Node ≥22.5.
-4. Liquidsoap 2.5.x lacks `crossfade`/`fallback` params (`start_next`, `track_sensitive`); keep configs simple.
-5. Icecast image `moul/icecast:latest`; Liquidsoap `savonet/liquidsoap:rolling-release-v2.5.x`.
+4. Liquidsoap 2.4.6 lacks `crossfade`/`fallback` params (`start_next`, `track_sensitive`); keep configs simple.
+5. Icecast is digest-pinned LibreTime 2.4.4; Liquidsoap is digest-pinned 2.4.6. Both support AMD64/ARM64.
 6. Port 8000 conflicts with MusicBrainz Picard — **do not run Picard while testing**; check `Get-NetTCPConnection -LocalPort 8000`.
 7. Web bundle caching: hard-refresh after rebuild.
 8. `tuneInBaseUrl` must be the **Icecast** address (port 8000), never the web app origin (4550).

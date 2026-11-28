@@ -1,8 +1,8 @@
 # OwnFM landing page
 
-A single, self-contained static site — **no build step, no framework, no CDN
-dependencies**. Upload the folder to any static web host (nginx, Apache,
-Netlify, Cloudflare Pages, GitHub Pages, or your own server) and it just works.
+A static landing page with a generated Docusaurus documentation site in `docs/`.
+The landing page itself has no build step, framework, or CDN dependencies. Build
+the docs once, then upload the folder to any static web host.
 
 ## Files
 
@@ -12,6 +12,7 @@ Netlify, Cloudflare Pages, GitHub Pages, or your own server) and it just works.
 | `styles.css` | Theme, layout, animations (dark + light themes) |
 | `script.js` | Theme toggle, mobile nav, copy button, reveal animations |
 | `assets/ownfm.svg` | Brand mark (a copy of the repo's `ownfm.svg`) |
+| `docs/` | Generated Docusaurus site (created by `npm run docs:build`) |
 
 ## Deploy
 
@@ -22,23 +23,24 @@ scp -r site/* user@your-host:/var/www/ownfm/
 # or: rsync -av site/ user@your-host:/var/www/ownfm/
 ```
 
-`index.html`, `styles.css`, `script.js`, and `assets/` must sit next to each
-other. Relative paths are used throughout.
+`index.html`, `styles.css`, `script.js`, `assets/`, and the generated `docs/`
+directory are uploaded together. The landing page is served at `/` and the docs
+at `/docs/`.
 
 To preview locally: open `site/index.html` in a browser, or run
 `python3 -m http.server 8080` from this folder and visit `http://localhost:8080`.
 
 ## Before you publish: check the links
 
-Every outbound URL lives in `index.html`. Search for `github.com/scohoe/ownfm`
+Every link target lives in `index.html`. Search for `github.com/scohoe/ownfm`
 and replace the owner/name if the repo moves. The important ones:
 
 | What | Current target | Where in `index.html` |
 |---|---|---|
 | Download buttons (3×) | `https://github.com/scohoe/ownfm/releases/latest` | nav CTA, hero, CTA section, footer |
-| Docs | `https://github.com/scohoe/ownfm/tree/main/docs` | nav, hero, footer |
-| Deployment guide | `.../docs/deployment.md` | quick start, footer |
-| API / schema docs | `.../docs/api.md`, `.../docs/schema.md` | footer |
+| Docs | `docs/` | nav, hero, footer |
+| Deployment guide | `docs/deployment/` | quick start, footer |
+| API / schema docs | `docs/api/`, `docs/schema/` | footer |
 | Quick start anchor | `.../ownfm#quick-start-docker` | CTA section |
 | Issues / Contributing | `.../issues`, `.../CONTRIBUTING.md` | footer |
 
@@ -48,6 +50,20 @@ and replace the owner/name if the repo moves. The important ones:
 
 If you'd rather serve docs alongside the landing page, point the "Docs" links
 at your own host instead.
+
+## Documentation site
+
+The links above expect the Docusaurus site at `/docs/`. Build it from the
+repository root; the output is written directly to `site/docs/`:
+
+```bash
+npm run docs:build
+scp -r site/* user@your-host:/var/www/ownfm/
+```
+
+Set `DOCS_URL` to the production domain before the final build. See
+[`docs-site/README.md`](../docs-site/README.md) for the URL setting and nginx/Apache
+configuration.
 
 ## Branding
 
@@ -59,9 +75,3 @@ at your own host instead.
 - **Copy:** all text lives in `index.html`.
 - **License line:** the footer reads `Free & open source · GPL-3.0`, matching
   the repo's [LICENSE](../LICENSE). Change it if the license ever changes.
-
-## Optional: GitHub Pages instead of your own host
-
-In the repo: **Settings → Pages → Source: Deploy from a branch → main → /site**.
-The page then appears at `https://scohoe.github.io/ownfm/`. Relative assets
-work there too.

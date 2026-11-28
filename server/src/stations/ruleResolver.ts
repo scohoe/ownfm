@@ -1,4 +1,10 @@
-import type { Connector, RuleSpec, RuleGroup, StationRules, Track } from "../connectors/types.js";
+import type {
+  Connector,
+  RuleSpec,
+  RuleGroup,
+  StationRules,
+  Track,
+} from "../connectors/types.js";
 
 function ruleLimit(r: { limit?: number; cap?: number }): number | undefined {
   return r.limit ?? r.cap;
@@ -14,7 +20,10 @@ function combineTracksUnion(results: Track[][]): Track[] {
       else pool.set(t.key, { track: { ...t, weight: w }, weight: w });
     }
   }
-  return [...pool.values()].map((v) => { v.track.weight = v.weight; return v.track; });
+  return [...pool.values()].map((v) => {
+    v.track.weight = v.weight;
+    return v.track;
+  });
 }
 
 function combineTracksIntersect(results: Track[][]): Track[] {
@@ -37,18 +46,27 @@ function combineTracksIntersect(results: Track[][]): Track[] {
   });
 }
 
-async function resolveOneRule(connector: Connector, rule: RuleSpec): Promise<Track[]> {
+async function resolveOneRule(
+  connector: Connector,
+  rule: RuleSpec,
+): Promise<Track[]> {
   const tracks = await (connector as any).resolveRule(rule);
   const lim = ruleLimit(rule);
   if (lim != null && lim >= 0) return tracks.slice(0, lim);
   return tracks;
 }
 
-async function resolveGroup(connector: Connector, group: RuleGroup): Promise<Track[]> {
-  const ruleResults = await Promise.all(group.rules.map((r) => resolveOneRule(connector, r)));
-  const combined = group.mode === "and"
-    ? combineTracksIntersect(ruleResults)
-    : combineTracksUnion(ruleResults);
+async function resolveGroup(
+  connector: Connector,
+  group: RuleGroup,
+): Promise<Track[]> {
+  const ruleResults = await Promise.all(
+    group.rules.map((r) => resolveOneRule(connector, r)),
+  );
+  const combined =
+    group.mode === "and"
+      ? combineTracksIntersect(ruleResults)
+      : combineTracksUnion(ruleResults);
   // apply group weight multiplier
   if (group.weight && group.weight !== 1) {
     for (const t of combined) t.weight = (t.weight ?? 1) * group.weight;
@@ -58,15 +76,28 @@ async function resolveGroup(connector: Connector, group: RuleGroup): Promise<Tra
   return combined;
 }
 
-export async function resolvePoolForConnector(connector: Connector, rules: StationRules): Promise<Track[]> {
+export async function resolvePoolForConnector(
+  connector: Connector,
+  rules: StationRules,
+): Promise<Track[]> {
   const groups: RuleGroup[] =
     rules.groups && rules.groups.length
       ? rules.groups
-      : [{ mode: (rules.includeMode ?? rules.combine ?? "or") as "and" | "or", rules: rules.include ?? [] }];
+      : [
+          {
+            mode: (rules.includeMode ?? rules.combine ?? "or") as "and" | "or",
+            rules: rules.include ?? [],
+          },
+        ];
 
-  const groupCombine = (rules.groupCombine ?? rules.includeMode ?? rules.combine ?? "or") as "and" | "or";
+  const groupCombine = (rules.groupCombine ??
+    rules.includeMode ??
+    rules.combine ??
+    "or") as "and" | "or";
 
-  const groupResults = await Promise.all(groups.map((g) => resolveGroup(connector, g)));
+  const groupResults = await Promise.all(
+    groups.map((g) => resolveGroup(connector, g)),
+  );
 
   const included =
     groupCombine === "and"
