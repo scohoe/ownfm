@@ -1,24 +1,27 @@
 # android/
 
-OwnFM Android app (landed scaffold in **M6**): Kotlin, Jetpack Compose (+ Compose TV),
-Media3/ExoPlayer, minSdk 26. Ships for phone **and** Android TV (focus-based UI).
+OwnFM Android app: Kotlin, Jetpack Compose (+ Compose TV), Media3, minSdk 26.
+The project includes phone and Android TV launcher/banner resources.
 
-Two modes:
+## Current mode status
 
-1. **Connected** (landed): attaches to an OwnFM server (URL + login) — station
-   browsing, personal/broadcast playback, Google Cast (Cast SDK) with expanded
-   controls, Prefs persistence.
-2. **Standalone** (in progress): logs in *directly* to Subsonic/Jellyfin
-   (Plex OAuth next), runs the personal-mode scheduler locally in Kotlin — same
-   `StationRules` schema as the server — and streams straight from the media
-   server. Personal mode only (broadcast needs the server's Liquidsoap/Icecast).
+### Connected — basic scaffold
 
-Casting: stations can be cast to Google Cast / Chromecast-capable devices via the
-cast button in the top bar. Playback uses Media3 CastPlayer so local and cast
-playback share one player instance.
+- Server URL + username/password login with persisted token/preferences.
+- Station list and basic broadcast/personal URL selection.
+- Personal playback currently requests one track; there is no endless queue.
+- Google Cast button/options and expanded-control activity are present.
+- `PlaybackManager` constructs only a `CastPlayer`. Local ExoPlayer, background
+  playback, notification controls, and the declared playback service are not
+  wired yet.
+- Station creation and full TV/Leanback parity are not implemented.
 
-Expectations: gapless background playback with a sticky notification, artwork
-caching, bitrate caps on cellular, battery-exemption guidance for 24/7 sessions.
+### Standalone — in progress
+
+Direct media-server login and on-device scheduling are not shipped. The current
+Subsonic resolver is limited, Jellyfin is a stub, Plex throws unsupported, the
+in-memory scheduler is unwired, and the playback service is empty. Broadcast
+mode always requires the OwnFM server and Liquidsoap/Icecast stack.
 
 ## Dev
 
@@ -28,9 +31,13 @@ cd android
 ./gradlew lint
 ```
 
-Open `android/` in Android Studio for the best experience.
+On Windows PowerShell, use `.\gradlew.bat`. Open `android/` in Android Studio for
+device runs and Compose previews. Compilation targets JDK 17.
+
+There are no Android unit or instrumentation tests in the current tree.
 
 ## Docs
 
-- Schema (must stay in sync): [docs/schema.md](../docs/schema.md)
-- Top-level [README.md](../README.md)
+- [Shared schema](../docs/schema.md)
+- [Project status](../docs/status.md)
+- [Top-level README](../README.md)

@@ -6,18 +6,19 @@ with [Docusaurus](https://docusaurus.io/). The Docusaurus app lives in
 
 ## Documentation map
 
-| Document | Purpose |
-|---|---|
-| [index.md](index.md) | Introduction and quick start |
-| [deployment.md](deployment.md) | Docker and production deployment |
-| [station-rules.md](station-rules.md) | Station rule authoring |
-| [m3u-tuner.md](m3u-tuner.md) | Plex, Jellyfin, and Subsonic client setup |
-| [faq.md](faq.md) | Frequently asked questions |
-| [api.md](api.md) | HTTP and OpenSubsonic API reference |
-| [architecture.md](architecture.md) | Runtime architecture and data flow |
-| [schema.md](schema.md) | Cross-platform data contract |
-| [database.md](database.md) | SQLite schema |
-| [development.md](development.md) | Contributor setup and workflow |
+| Document                             | Purpose                                                                 |
+| ------------------------------------ | ----------------------------------------------------------------------- |
+| [index.md](index.md)                 | Introduction and quick start                                            |
+| [status.md](status.md)               | Current capabilities, validation, release readiness, and remaining work |
+| [deployment.md](deployment.md)       | Docker and production deployment                                        |
+| [station-rules.md](station-rules.md) | Station rule authoring                                                  |
+| [m3u-tuner.md](m3u-tuner.md)         | Plex, Jellyfin, and Subsonic client setup                               |
+| [faq.md](faq.md)                     | Frequently asked questions                                              |
+| [api.md](api.md)                     | HTTP and OpenSubsonic API reference                                     |
+| [architecture.md](architecture.md)   | Runtime architecture and data flow                                      |
+| [schema.md](schema.md)               | Cross-platform data contract                                            |
+| [database.md](database.md)           | SQLite schema                                                           |
+| [development.md](development.md)     | Contributor setup and workflow                                          |
 
 The files above are included in the Docusaurus site. The other Markdown files in
 this folder are repository-only maintainer notes and are deliberately excluded
@@ -36,7 +37,8 @@ From the repository root:
 ```bash
 npm run docs:install
 npm run docs:dev       # http://localhost:3000/docs/
-npm run docs:build     # static output in site/docs/
+npm run docs:build     # static output in site/docs/ + artifact check
+npm run docs:check     # repeat the generated-artifact check
 npm run docs:serve     # preview the production build
 ```
 

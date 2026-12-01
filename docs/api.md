@@ -18,6 +18,7 @@ Auth header: `Authorization: Bearer <token>`.
 ## Auth
 
 ### `POST /api/auth/login`
+
 Body: `{ "username": string, "password": string }`.
 Returns: `{ token, openMode, user? }`. Both fields are required by validation. In open mode
 routes are effectively open regardless of this token; when local user accounts exist, they
@@ -26,6 +27,7 @@ limited per client IP and username (default 5 per 15 minutes). Excess attempts r
 HTTP 429 with `Retry-After`; a successful login clears that identity's failure history.
 
 ### Health / status
+
 - `GET /healthz` → `{ ok, openMode, version }`
 - `GET /api/metrics` (and aliases `/api/resource-usage`, `/api/resources`, `/api/status`, `/api/resource`, `/api/usage`, `/api/monitor`, `/api/resource-monitor`) → resource metrics `{ ok, openMode, uptimeSec, memory, cpu, app, timestamp }`.
 
@@ -51,6 +53,7 @@ startup. Development without a key retains legacy plaintext storage.
 - `GET /api/connections/plex/pin/:id` → `{ id, claimed, authToken }`
 
 ### CreateConnection body
+
 ```json
 {
   "type": "subsonic" | "jellyfin" | "plex" | "emby", // emby is reserved, not implemented
@@ -60,6 +63,9 @@ startup. Development without a key retains legacy plaintext storage.
   "libraryIds": ["..."]
 }
 ```
+
+`libraryIds` is persisted for future library selection but is not currently used
+by connector pool resolution.
 
 ## Stations
 
@@ -83,6 +89,7 @@ startup. Development without a key retains legacy plaintext storage.
 - `GET /api/stations/:id/m3u` → M3U playlist (broadcast mount URL or personal pool URLs; requires auth in non-open mode)
 
 ### CreateStation body
+
 ```json
 {
   "name": "string",
@@ -119,22 +126,26 @@ Failed REST authentication shares the login throttle and returns HTTP 429 with
 ## Settings
 
 All settings routes require an administrator token outside development open mode.
+The main web Player currently loads `/api/settings`, so non-admin users cannot
+open that page until player-readable settings are split from admin settings.
 
 - `GET /api/settings` → `{ stream: {...}, player: {...} }`
 - `PATCH /api/settings` body partial `{ stream?, player? }` → updated settings. Triggers broadcast regenerate (stream quality).
 - `POST /api/settings/reset` → resets to defaults.
 
 ### Stream quality (`stream`)
+
 `{ bitrateKbps: 32..320, sampleRate: 22050|32000|44100|48000, channels: 1|2, format: "mp3", tuneInBaseUrl: string }`
 
 `tuneInBaseUrl` (optional) overrides the public base URL used for tune-in links, copy-link buttons, and M3U/OpenSubsonic stream URLs (e.g. `https://radio.example.com:8000`). Empty = server default (`ICECAST_PUBLIC_URL`).
 
 ### Player options (`player`)
+
 `{ autoplayBroadcast, defaultVolume (0..1), showStreamUrl, showTuneInLink, showAlbumArt,
 showHistory, showTrackProgress, showVolumeControls, showStationDescription, showPoolTracks,
 showSearchLinks, albumArtAsBackground, backgroundBlurPx, backgroundOverlay, fadeTransition,
 fadeDurationMs, showSettingsButton, layout: "horizontal"|"vertical",
-theme: "radio"|"neon"|"dawn"|"light"|"dark"|"system" }`
+tunerMotion: "animate"|"mouse"|"off", theme: "radio"|"neon"|"dawn"|"light"|"dark"|"system" }`
 
 `radio` (Midnight Radio) is the default app-wide theme; `system` follows the OS light/dark
 setting. Themes are applied via CSS variables on `document.documentElement[data-theme]`.
@@ -159,6 +170,8 @@ Errors are JSON `{ "error": string | object }` with appropriate HTTP status code
 ## Notes
 
 - Personal queue is per-listener and persisted in `play_history` for no-repeat across sessions.
+  The server can continue returning tracks, but the main web Player fetches only
+  12 and Android connected mode requests one; client queue parity remains open.
 - Broadcast stations are shared timelines served by Icecast at `http://<host>:8000/<slug>.mp3`
   (or the configured `tuneInBaseUrl`). Up to 200 pool tracks are cached locally and handed to
   Liquidsoap with `#EXTINF` titles; ICY `StreamTitle` comes from Liquidsoap, and the server polls

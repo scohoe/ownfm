@@ -19,9 +19,9 @@ Yes. OwnFM is free software licensed under the [GNU General Public License
 v3.0](https://github.com/scohoe/ownfm/blob/main/LICENSE).
 
 **Does it copy my music?**
-It does not duplicate your library. The scheduler reads live through connectors.
-Broadcast mode temporarily caches up to 200 tracks to disk for Liquidsoap, but
-your media library stays on your media server.
+It does not duplicate your full library. The scheduler reads live through
+connectors. Broadcast mode keeps a bounded persistent cache of up to 200 tracks
+per station for Liquidsoap; your media library stays on your media server.
 
 ## Setup
 
@@ -30,9 +30,10 @@ The base URL must be reachable from inside the container. Use a LAN IP or
 `host.docker.internal`, not `localhost`.
 
 **Broadcast is silent.**
-Liquidsoap couldn't fetch media-server URLs. Check that the server is reachable
-from the `liquidsoap` container and that Subsonic stream URLs carry auth in the
-query string (they do by default). See the production checklist in
+Check that the server can reach the media server and that Liquidsoap can read
+the shared cache. Remote fallback URLs use the OwnFM proxy, so Liquidsoap must
+also reach `SERVER_INTERNAL_URL`. Direct media-server access from Liquidsoap is
+needed only in no-cache mode. See the production checklist in
 [Deployment](./deployment.md#production-checklist).
 
 **401 on `/rest`.**
@@ -73,4 +74,6 @@ Yes — they tune in to the Icecast MP3 URL directly.
 ## Android
 
 **Standalone mode status?**
-In progress. Connected mode (server-backed) is available now.
+In progress. Connected mode is a basic server-backed scaffold with station
+browsing, single-stream playback, and Cast controls; endless local/background
+queues are not wired yet.

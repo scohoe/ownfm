@@ -35,12 +35,12 @@ with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'
 Generate the credential key separately with
 `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"`.
 
-### Deploy a published release
+### Deploy a published release (after publication)
 
-The `0.1.0` release publishes AMD64/ARM64 images for the server, Icecast, and
-Liquidsoap. The Icecast/Liquidsoap images include the required configuration and
-supervisor, so a release deployment does not need a repository checkout or any
-`engine/` files:
+The release workflow is configured to publish AMD64/ARM64 images for the server,
+Icecast, and Liquidsoap. Once `v0.1.0` is published, the Icecast/Liquidsoap images
+will include the required configuration and supervisor, so a release deployment
+will not need a repository checkout or any `engine/` files:
 
 ```bash
 curl -fLO https://github.com/scohoe/ownfm/releases/download/v0.1.0/docker-compose.release.yml
@@ -54,7 +54,17 @@ docker compose -f docker-compose.release.yml up -d
 must be public for anonymous pulls. Icecast 2.4.4 and Liquidsoap 2.4.6 are pinned
 by digest in the sidecar Dockerfiles.
 
+:::note[Release availability]
+
+At the 2026-11-29 review, the repository was private and no `v0.1.0` tag or
+GitHub Release had been published. Use the source-build instructions above until
+publication; see
+[Project status](./status.md#release-readiness) for the release checklist state.
+
+:::
+
 Services:
+
 - `server` — OwnFM API + web UI on port 4550.
 - `icecast` — broadcast mounts on port 8000.
 - `liquidsoap` — supervisor + Liquidsoap (restarts on `radio.liq` change).
@@ -89,8 +99,11 @@ Icecast and Liquidsoap also have health checks; startup waits for Icecast readin
   login throttling uses the real client address rather than the proxy address.
 - Back up `ownfm_data` volume (SQLite) and `ownfm_playlists` (cached tracks can
   be regenerated).
-- Keep media-server URLs reachable from the containers (LAN IP or
-  `host.docker.internal`), not `localhost`.
+- Keep media-server URLs reachable from the server (LAN IP or
+  `host.docker.internal`), not `localhost`. Liquidsoap normally reads cached local
+  files; remote fallback URLs use the OwnFM proxy, so Liquidsoap must also reach
+  `SERVER_INTERNAL_URL`. Direct media-server access from Liquidsoap is needed
+  only in no-cache mode.
 
 The login limiter is process-local and resets on restart. The supplied Compose
 stack runs one server process; multi-replica deployments need a shared rate-limit
@@ -151,16 +164,19 @@ docker compose -f docker-compose.release.yml down -v
 ## Standalone (dev, no Docker)
 
 Server:
+
 ```bash
 cd server
 npm install
 npm run typecheck && npm test
 npm run dev   # http://localhost:4550
 ```
+
 Note: broadcast mode needs Liquidsoap/Icecast; in dev the server still writes
 playlists but there is no engine. Personal mode works fully.
 
 Web:
+
 ```bash
 cd web
 npm install
@@ -173,12 +189,13 @@ Android: open `android/` in Android Studio; `./gradlew assembleDebug`.
 ## CI
 
 `.github/workflows/ci.yml` runs:
+
 - Prettier formatting check
 - repo and release-version consistency checks
 - development and standalone release Compose validation
 - server typecheck + tests
 - web typecheck + build
-- docs typecheck + build
+- docs typecheck + build + generated-artifact check
 - all three production image builds + server and full-stack smoke tests
 - Android lint
 
@@ -201,4 +218,6 @@ the Compose commands below.
   password manager or secrets vault. A database backup alone cannot restore
   encrypted media credentials without it.
 - Playlists/cache: optional; regenerated from the media server. Do not delete the
-  cache while Liquidsoap is reading it unless broadcast is stopped first.
+  cache while Liquidsoap is reading it unless broadcast is stopped first. Cache
+  files are bounded per station, but obsolete individual tracks are not pruned
+  automatically, so monitor disk usage over time.

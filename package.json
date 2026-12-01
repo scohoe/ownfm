@@ -21,6 +21,7 @@
     "docs:install": "npm --prefix docs-site install",
     "docs:dev": "npm --prefix docs-site start --",
     "docs:build": "npm --prefix docs-site run build --",
+    "docs:check": "npm --prefix docs-site run docs:check --",
     "docs:serve": "npm --prefix docs-site run serve --",
     "docs:typecheck": "npm --prefix docs-site run typecheck",
     "docs:clear": "npm --prefix docs-site run clear --",

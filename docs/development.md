@@ -71,7 +71,8 @@ site configuration and theme live in `docs-site/`.
 ```bash
 npm run docs:install
 npm run docs:dev       # http://localhost:3000/docs/
-npm run docs:build     # output: site/docs/
+npm run docs:build     # output: site/docs/ + artifact check
+npm run docs:check     # repeat the generated-artifact check
 npm run docs:serve     # preview the production build
 ```
 
@@ -105,7 +106,13 @@ docker exec ownfm-liquidsoap-1 sh -c 'timeout 15 liquidsoap /tmp/test.liq'
 - Connector work ships fixture tests (recorded API payloads) — no live server.
 - Scheduler work ships unit tests for repeat windows, weights, pool guardrails.
 - Every milestone adds a `docker compose config -q` pass.
-- Server CI: typecheck + tests. Web CI: typecheck + build. Docs CI: typecheck + static build.
+- Server CI: typecheck + tests. Web CI: typecheck + build. Docs CI: typecheck +
+  static build plus the generated-artifact check.
+- There are no web UI or Android unit/instrumentation tests yet; add coverage
+  when changing player, settings, or Android playback behavior.
+- The docs build uses the standard Docusaurus webpack/SSG pipeline. The
+  experimental v4/Rspack pipeline currently produces mixed ESM/CommonJS output
+  under this ESM monorepo and must not be re-enabled without artifact testing.
 
 ## Adding a connector
 

@@ -26,7 +26,7 @@ shows how to build effective rules.
 
 ```json
 {
-  "include": [ { "type": "genre", "value": "Rock", "weight": 1 } ],
+  "include": [{ "type": "genre", "value": "Rock", "weight": 1 }],
   "exclude": [],
   "artistSeparation": 3,
   "noRepeatHours": 4,
@@ -42,60 +42,86 @@ shows how to build effective rules.
 
 ## Rule types
 
-| Type | Value | Notes |
-|---|---|---|
-| `genre` | genre name | case-insensitive match against track genre |
-| `artist` | artist name | |
-| `album` | album name | |
-| `track` | track title | |
-| `decade` | e.g. `1980` | tracks whose year is in that decade |
-| `year` | e.g. `1995` | exact year (use `op`/min/max) |
-| `yearRange` | `1990-1999` | set `min`/`max` |
-| `playlist` | playlist id | from `GET /api/connections/:id/meta` |
-| `all` | `*` | everything in the library |
-| `bitrate` | e.g. `256` | use `min` for `>=` |
-| `format` | e.g. `mp3`, `flac` | |
-| `rating` | e.g. `4` | use `min`/`op` |
-| `playCount` | e.g. `0-5` | use `min`/`max` |
-| `favorites` | `*` | starred/favorite tracks |
-| `recentlyAdded` | days | set `days` (e.g. 30) |
-| `recentlyPlayed` | days | set `days` |
+| Type             | Value              | Notes                                      |
+| ---------------- | ------------------ | ------------------------------------------ |
+| `genre`          | genre name         | case-insensitive match against track genre |
+| `artist`         | artist name        |                                            |
+| `album`          | album name         |                                            |
+| `track`          | track title        |                                            |
+| `decade`         | e.g. `1980`        | tracks whose year is in that decade        |
+| `year`           | e.g. `1995`        | exact year (use `op`/min/max)              |
+| `yearRange`      | `1990-1999`        | set `min`/`max`                            |
+| `playlist`       | playlist id        | from `GET /api/connections/:id/meta`       |
+| `all`            | `*`                | everything in the library                  |
+| `bitrate`        | e.g. `256`         | use `min` for `>=`                         |
+| `format`         | e.g. `mp3`, `flac` |                                            |
+| `rating`         | e.g. `4`           | use `min`/`op`                             |
+| `playCount`      | e.g. `0-5`         | use `min`/`max`                            |
+| `favorites`      | `*`                | starred/favorite tracks                    |
+| `recentlyAdded`  | days               | set `days` (e.g. 30)                       |
+| `recentlyPlayed` | days               | set `days`                                 |
 
-Range-style rules use `min`, `max`, and `op` (`eq`, `gte`, `lte`, `gt`, `lt`,
-`between`, `contains`). `limit`/`cap` caps how many tracks a single rule contributes.
+Range-style rules currently use `min` and `max`. The `op` field is validated and
+reserved for future connector support, but connectors do not apply its documented
+operators yet. `limit`/`cap` caps how many tracks a single rule contributes.
 
 ## Combining rules
 
 ### Flat include (default OR)
+
 ```json
-{ "include": [
-  { "type": "genre", "value": "Rock", "weight": 1 },
-  { "type": "genre", "value": "Pop", "weight": 1 }
-] }
+{
+  "include": [
+    { "type": "genre", "value": "Rock", "weight": 1 },
+    { "type": "genre", "value": "Pop", "weight": 1 }
+  ]
+}
 ```
+
 Union of Rock and Pop tracks.
 
 ### AND within a group
-Use `groups` with `mode: "and"` to require all rules:
+
+The API supports nested `groups` with `mode: "and"` to require all rules. The
+current web editor authors flat include/exclude rules with top-level AND/OR and
+does not preserve nested groups when editing an existing station:
+
 ```json
-{ "groups": [
-  { "mode": "and", "rules": [
-      { "type": "genre", "value": "Rock", "weight": 1 },
-      { "type": "yearRange", "value": "1960-1989", "min": 1960, "max": 1989, "weight": 1 }
-  ] }
-], "groupCombine": "or" }
+{
+  "groups": [
+    {
+      "mode": "and",
+      "rules": [
+        { "type": "genre", "value": "Rock", "weight": 1 },
+        {
+          "type": "yearRange",
+          "value": "1960-1989",
+          "min": 1960,
+          "max": 1989,
+          "weight": 1
+        }
+      ]
+    }
+  ],
+  "groupCombine": "or"
+}
 ```
+
 Classic Rock = Rock AND 60s–80s.
 
 ### Top-level combine
+
 `groupCombine` (aliases `includeMode`, `combine`) controls how top-level groups
 (or the flat include list) combine: `"or"` (union, default) or `"and"`
 (intersection).
 
 ### Excluding
+
 ```json
-{ "include": [{ "type": "all", "value": "*", "weight": 1 }],
-  "exclude": [{ "type": "genre", "value": "Podcast", "weight": 1 }] }
+{
+  "include": [{ "type": "all", "value": "*", "weight": 1 }],
+  "exclude": [{ "type": "genre", "value": "Podcast", "weight": 1 }]
+}
 ```
 
 ## Weights
@@ -112,6 +138,7 @@ the pool (useful for "max 20 jazz tracks in a mix").
 ## Pool-size guardrail
 
 The scheduler computes `PoolInfo`:
+
 - `poolSize`: number of resolved tracks.
 - `tracksPerHour`: estimated play rate.
 - `noRepeatCap`: max no-repeat hours the pool can support.
@@ -141,6 +168,7 @@ Presets are a starting point; edit rules afterward.
 curl -X POST /api/stations/preview -H "Authorization: Bearer $T" \
   -d '{"rules":{...},"connectionIds":["conn-id"]}'
 ```
+
 Returns pool info + a 10-track sample without creating a station.
 
 ## Tips

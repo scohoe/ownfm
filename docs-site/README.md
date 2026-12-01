@@ -4,7 +4,7 @@ This [Docusaurus](https://docusaurus.io/) app builds the public OwnFM docs into 
 static site. The Markdown source stays in [`../docs/`](../docs/); this directory
 contains only the site configuration, theme, and build tooling.
 
-- **Docusaurus:** 3.10.2
+- **Docusaurus:** 3.10.2 (standard webpack/SSG pipeline)
 - **Base path:** `/docs/`
 - **Build output:** `../site/docs/` (generated and Git-ignored)
 - **Node.js:** 20 or newer (the main project requires Node.js 22.5 or newer)
@@ -22,7 +22,9 @@ Open <http://localhost:3000/docs/>. The dev server reloads when files in
 `../docs/`, this directory, or the theme change.
 
 Equivalent commands from this directory are `npm install`, `npm start`, and
-`npm run build`. The build writes directly to `../site/docs/`.
+`npm run build`. The build writes directly to `../site/docs/` and then runs an
+artifact check that rejects missing routes and Docusaurus runtime-error screens.
+Run `npm run docs:check` to repeat the check without rebuilding.
 
 ## Production build
 
@@ -33,12 +35,14 @@ metadata, and the sitemap; the base path remains `/docs/`.
 # PowerShell (from the repository root)
 $env:DOCS_URL = 'https://ownfm.example.com'
 npm run docs:build
+npm run docs:check    # repeat the artifact validation without rebuilding
 Remove-Item Env:DOCS_URL
 ```
 
 ```bash
 # bash/zsh (from the repository root)
 DOCS_URL=https://ownfm.example.com npm run docs:build
+npm run docs:check
 ```
 
 If `DOCS_URL` is omitted, the build uses `https://your-domain.example` as a

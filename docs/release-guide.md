@@ -1,16 +1,19 @@
 # OwnFM — Release guide
 
-A practical checklist for taking OwnFM from "in development" to a published,
-self-hostable release. It covers the three things that need to line up: the
-**license**, the **source release**, and the **container image**.
+A practical checklist for publishing and maintaining a self-hostable OwnFM
+release. It covers the three things that need to line up: the **license**, the
+**source release**, and the **container images**.
 
 ---
 
 ## 0. Scope the first release
 
-OwnFM **0.1.0** is the first public preview. Broadcast/personal modes, the web
-player, and Android connected mode are available; Android standalone and some M7
-features remain open. Do not frame this as a "1.0 stable" claim.
+OwnFM **0.1.0** is prepared as the first public preview. Broadcast/personal
+modes, the web player, and Android connected mode are available; Android
+standalone and some M7 features remain open. At the 2026-11-29 review the
+repository was still private and no tag or GitHub Release existed. Do not frame
+this as a published or "1.0 stable" release until the publication steps below
+are complete.
 
 - Release tag: **`v0.1.0`**. It must match the root, `server/`, `web/`, and
   `docs-site/` package versions, Android `versionName`, and the landing-page pill.
@@ -23,17 +26,18 @@ features remain open. Do not frame this as a "1.0 stable" claim.
 
 ---
 
-## 1. Choose a license (do this first)
+## 1. License decision (complete)
 
-A license is hard to change later because contributors' commits are already
-under the old terms — pick before you accept outside contributions.
+GPL-3.0 has already been selected and applied across the repository. The
+comparison below is retained as decision context; new releases must keep the
+license file, README, and landing-page footer aligned.
 
-| License | What it means | Trade-off |
-|---|---|---|
-| **MIT** | Do almost anything, including closed-source forks and commercial hosting. | Maximum adoption, no protection against someone repackaging OwnFM as a proprietary product. No explicit patent grant. |
-| **GPL-3.0** | Modifications you distribute must also be GPL-3.0 ("copyleft"). | Strong protection for the codebase; well understood; companies are comfortable with it. **Network/SaaS use does *not* require publishing your modifications.** |
-| **AGPL-3.0** | GPL-3.0 **plus** the network clause: if users interact with a modified version over a network, you must offer that source too. | Best defense against someone running a closed-source hosted OwnFM service. Some companies/users avoid AGPL entirely. |
-| **Apache-2.0** | MIT-like permissive terms with an explicit patent grant. | Good for enterprise adoption; no copyleft. |
+| License        | What it means                                                                                                                  | Trade-off                                                                                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **MIT**        | Do almost anything, including closed-source forks and commercial hosting.                                                      | Maximum adoption, no protection against someone repackaging OwnFM as a proprietary product. No explicit patent grant.                                          |
+| **GPL-3.0**    | Modifications you distribute must also be GPL-3.0 ("copyleft").                                                                | Strong protection for the codebase; well understood; companies are comfortable with it. **Network/SaaS use does _not_ require publishing your modifications.** |
+| **AGPL-3.0**   | GPL-3.0 **plus** the network clause: if users interact with a modified version over a network, you must offer that source too. | Best defense against someone running a closed-source hosted OwnFM service. Some companies/users avoid AGPL entirely.                                           |
+| **Apache-2.0** | MIT-like permissive terms with an explicit patent grant.                                                                       | Good for enterprise adoption; no copyleft.                                                                                                                     |
 
 **Decision for OwnFM: GPL-3.0.** It protects a self-hosted project from closed
 forks, is familiar to operators, and is now applied across the repo. If the
@@ -60,9 +64,12 @@ files — not required to enforce the license.
 
 - [ ] **Clean up the working tree.** Commit, stash, or discard in-progress edits
       first so the tag points at a known state.
+- [ ] **Public visibility.** Make the GitHub repository public and make the
+      `ownfm`, `ownfm-icecast`, and `ownfm-liquidsoap` GHCR packages public.
 - [ ] **CI green.** `.github/workflows/ci.yml` must pass: formatting, release metadata,
-      server typecheck + tests, web typecheck + build, docs typecheck + build,
-      `docker compose config -q`, production-image smoke test, and Android lint.
+      server typecheck + tests, web typecheck + build, docs typecheck + build +
+      artifact check, `docker compose config -q`, production-image smoke test,
+      and Android lint.
 - [ ] **Fresh-clone smoke test.** From a clean clone: `cp .env.example .env`,
       replace all placeholders, `docker compose up -d --build`, verify `/healthz`,
       Icecast status page, creating a connection, and starting one broadcast +
@@ -72,9 +79,9 @@ files — not required to enforce the license.
       landing-page pill, the dated changelog heading, and the tag when present.
 - [ ] **CHANGELOG.md** — keep the dated `## [0.1.0] - 2026-11-28` section and
       entries under "Added / Changed / Fixed / Security".
-- [ ] **Docs state.** Update the status line near the top of `README.md`, the
-      milestone table, and `docs/agent-handoff.md` so they don't promise
-      unfinished features as shipped.
+- [ ] **Docs state.** Update the status line near the top of `README.md`,
+      `docs/status.md`, the milestone table, and `docs/agent-handoff.md` so they
+      don't promise unfinished features as shipped.
 - [ ] **Security defaults.** Confirm `.env.example` does not contain real
       secrets; production checklist in `docs/deployment.md` is accurate
       (`ADMIN_PASSWORD`, `JWT_SECRET`, `BROADCAST_PROXY_SECRET`,
@@ -131,14 +138,16 @@ bash scripts/smoke-stack.sh docker-compose.yml local
 
 The container smoke test verifies authentication, throttling, and credential
 encryption. The stack smoke test boots all three services with non-default
-secrets and verifies server health, Icecast admin access, and Liquidsoap output.
+secrets and verifies server health, Icecast admin access, and Liquidsoap
+configuration. It does not prove audio output; verify a real mount and track
+transition separately before release.
 
 ### Where to publish
 
-| Registry | Pros | Cons |
-|---|---|---|
-| **GHCR** (`ghcr.io/scohoe/ownfm`, `ownfm-icecast`, `ownfm-liquidsoap`) — recommended | Free public images, authenticates with the built-in `GITHUB_TOKEN`, version tags tied to git tags. | If the repo is private, make all three packages public once. |
-| Docker Hub | Familiar to many users; widely mirrored. | Separate account/token; anonymous pull rate limits; another secret to manage. |
+| Registry                                                                             | Pros                                                                                               | Cons                                                                          |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| **GHCR** (`ghcr.io/scohoe/ownfm`, `ownfm-icecast`, `ownfm-liquidsoap`) — recommended | Free public images, authenticates with the built-in `GITHUB_TOKEN`, version tags tied to git tags. | If the repo is private, make all three packages public once.                  |
+| Docker Hub                                                                           | Familiar to many users; widely mirrored.                                                           | Separate account/token; anonymous pull rate limits; another secret to manage. |
 
 ### Automated publish on tags
 

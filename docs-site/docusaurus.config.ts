@@ -12,15 +12,9 @@ const config: Config = {
   tagline: 'Your music. Your radio. 24/7.',
   favicon: 'img/favicon.svg',
 
-  future: {
-    v4: true,
-    faster: {
-      // Use the portable Terser HTML minifier. SWC's native HTML addon has
-      // stricter Windows cache-directory requirements in some environments.
-      swcHtmlMinimizer: false,
-    },
-  },
-
+  // Keep the standard webpack/SSG pipeline. The experimental v4/Rspack worker
+  // pipeline currently emits mixed CommonJS/ESM under this ESM monorepo and can
+  // finish with runtime-error pages in the generated HTML.
   url: siteUrl,
   baseUrl: '/docs/',
   trailingSlash: true,
@@ -51,6 +45,7 @@ const config: Config = {
           sidebarPath: './sidebars.ts',
           include: [
             'index.md',
+            'status.md',
             'deployment.md',
             'architecture.md',
             'station-rules.md',

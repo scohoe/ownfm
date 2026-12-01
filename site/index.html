@@ -16,7 +16,7 @@
       content="Build 24/7 radio stations from your own media server. Self-hosted, open source, and works with Navidrome, Jellyfin, and Plex."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://github.com/scohoe/ownfm" />
+    <!-- Set og:url and a social image URL when the production site domain is known. -->
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1024'/%3E%3Cg fill='none' stroke='%238b5cf6' stroke-width='2.5'%3E%3Ccircle cx='16' cy='16' r='11'/%3E%3Ccircle cx='16' cy='16' r='5'/%3E%3C/g%3E%3C/svg%3E"
@@ -65,7 +65,7 @@
           <a href="#quickstart">Quick start</a>
           <a href="docs/">Docs</a>
           <a class="nav__cta" href="https://github.com/scohoe/ownfm/releases/latest" target="_blank" rel="noopener">
-            Download <span aria-hidden="true">↗</span>
+            Releases <span aria-hidden="true">↗</span>
           </a>
           <button class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle theme">
             <span class="theme-toggle__icon" aria-hidden="true"></span>
@@ -80,7 +80,7 @@
         <div class="hero__copy reveal">
           <div class="pill">
             <span class="pill__dot"></span>
-            Self-hosted &nbsp;·&nbsp; Open source &nbsp;·&nbsp; v0.1.0
+            Self-hosted &nbsp;·&nbsp; Open source &nbsp;·&nbsp; v0.1.0 preview
           </div>
 
           <h1 class="hero__title">
@@ -98,8 +98,8 @@
 
           <div class="hero__actions">
             <a class="btn btn--primary" href="https://github.com/scohoe/ownfm/releases/latest" target="_blank" rel="noopener">
-              <span class="btn__icon" aria-hidden="true">↓</span>
-              Download latest release
+              <span class="btn__icon" aria-hidden="true">↗</span>
+              View releases
             </a>
             <a class="btn btn--ghost" href="docs/">
               Read the docs <span aria-hidden="true">→</span>
@@ -107,7 +107,7 @@
           </div>
 
           <div class="hero__meta">
-            <span><span class="check" aria-hidden="true">✓</span> No media copying</span>
+            <span><span class="check" aria-hidden="true">✓</span> No permanent media copies</span>
             <span><span class="check" aria-hidden="true">✓</span> Docker one-liner setup</span>
             <span><span class="check" aria-hidden="true">✓</span> Phone, TV &amp; browser</span>
           </div>
@@ -208,27 +208,27 @@
           <article class="feature reveal">
             <div class="feature__icon feature__icon--cyan" aria-hidden="true">♫</div>
             <h3>Personal mode</h3>
-            <p>An endless, non-repeating timeline per listener. Like a smarter shuffle that knows your library and never plays the same track twice in a row.</p>
+            <p>Server-backed, non-repeating queues per listener. Like a smarter shuffle that knows your library; endless client playback parity is still in progress.</p>
           </article>
           <article class="feature reveal">
             <div class="feature__icon feature__icon--pink" aria-hidden="true">✦</div>
             <h3>Station rules engine</h3>
-            <p>Build stations from genres, artists, decades, and playlists with weighted include rules, AND/OR groups, caps, and exclusions. Preview the pool before you save.</p>
+            <p>Build stations from genres, artists, decades, and playlists with weighted flat rules, top-level AND/OR, caps, and exclusions. The API also supports nested groups. Preview the pool before you save.</p>
           </article>
           <article class="feature reveal">
             <div class="feature__icon feature__icon--amber" aria-hidden="true">⤭</div>
             <h3>Live library, always</h3>
-            <p>The scheduler reads directly through connectors. Add an album to Navidrome and it can be in rotation immediately — OwnFM never copies your media.</p>
+            <p>The scheduler reads directly through connectors. Add an album to Navidrome and it can be in rotation immediately. Your library stays in place; broadcasts keep a bounded cache of up to 200 tracks per station.</p>
           </article>
           <article class="feature reveal">
             <div class="feature__icon feature__icon--green" aria-hidden="true">▣</div>
             <h3>Android, phone &amp; TV</h3>
-            <p>Connect to your OwnFM server for station browsing and playback on phone or Android TV, with Google Cast controls. Standalone/on-device scheduling is in progress.</p>
+            <p>Basic connected mode adds station browsing, single-stream playback, and Google Cast on phone or Android TV. Endless local/background queues and standalone/on-device scheduling are in progress.</p>
           </article>
           <article class="feature reveal">
             <div class="feature__icon feature__icon--blue" aria-hidden="true">◫</div>
             <h3>Web player &amp; monitoring</h3>
-            <p>A polished web UI with station artwork, now-playing, history, pool-health warnings, reorderable sections, six themes, and live resource metrics.</p>
+            <p>A polished web UI with gradient station avatars, track artwork, now-playing, sample/pool tracks, pool-health warnings, reorderable sections, six themes, and live resource metrics.</p>
           </article>
         </div>
       </section>
@@ -345,7 +345,7 @@
             <pre><code id="quickstart-code"><span class="c"># clone &amp; launch the full stack</span>
 git clone https://github.com/scohoe/ownfm.git
 <span class="k">cd</span> ownfm
-cp .env.example .env   <span class="c"># set your admin password</span>
+cp .env.example .env   <span class="c"># replace all required secrets</span>
 docker compose up -d --build
 
 <span class="c"># open http://localhost:4550</span>
@@ -360,10 +360,10 @@ curl localhost:4550/healthz</code></pre>
           <div class="cta__glow" aria-hidden="true"></div>
           <p class="eyebrow">Take back your radio</p>
           <h2>Your library has been waiting <span class="gradient-text">for a station.</span></h2>
-          <p>Grab the latest release, follow the docs, and be broadcasting in minutes.</p>
+          <p>Check the release status, follow the docs, and be broadcasting in minutes.</p>
           <div class="cta__actions">
             <a class="btn btn--primary" href="https://github.com/scohoe/ownfm/releases/latest" target="_blank" rel="noopener">
-              <span class="btn__icon" aria-hidden="true">↓</span> Download latest release
+              <span class="btn__icon" aria-hidden="true">↗</span> View releases
             </a>
             <a class="btn btn--ghost" href="https://github.com/scohoe/ownfm#quick-start-docker" target="_blank" rel="noopener">
               Quick start <span aria-hidden="true">→</span>
@@ -396,13 +396,14 @@ curl localhost:4550/healthz</code></pre>
         <div class="footer__col">
           <h4>Docs</h4>
           <a href="docs/">Documentation ↗</a>
+          <a href="docs/status/">Project status ↗</a>
           <a href="docs/deployment/">Deployment ↗</a>
           <a href="docs/api/">API reference ↗</a>
           <a href="docs/schema/">Data schema ↗</a>
         </div>
         <div class="footer__col">
           <h4>Get it</h4>
-          <a href="https://github.com/scohoe/ownfm/releases/latest" target="_blank" rel="noopener">Latest release ↗</a>
+          <a href="https://github.com/scohoe/ownfm/releases/latest" target="_blank" rel="noopener">Releases ↗</a>
           <a href="https://github.com/scohoe/ownfm/issues" target="_blank" rel="noopener">Report an issue ↗</a>
           <a href="https://github.com/scohoe/ownfm/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contributing ↗</a>
         </div>

@@ -1,6 +1,11 @@
 # OwnFM — 24/7 Personal Radio from Your Media Server
 
-> **Status:** Plan for handoff · **Owner:** user · **Date:** 2026-11-09
+> **Historical plan:** 2026-11-09. This document preserves the original scope
+> and milestone plan; it is not the current implementation status. See
+> [`status.md`](status.md) for the 2026-11-29 capability matrix and
+> [`agent-handoff.md`](agent-handoff.md) for the current engineering handoff.
+>
+> **Original status:** Plan for handoff · **Owner:** user · **Date:** 2026-11-09
 > Hand-off doc for OpenCode agents. Each milestone is scoped so a single agent can pick it up.
 > **Name:** OwnFM · **Repo:** https://github.com/scohoe/ownfm
 
@@ -12,17 +17,18 @@ No existing tool combines: (a) media-server connectors across Subsonic/Navidrome
 
 Closest prior art (do **not** reinvent shapes they already proved):
 
-| Tool | Lesson |
-|---|---|
+| Tool      | Lesson                                                                                  |
+| --------- | --------------------------------------------------------------------------------------- |
 | AzuraCast | Gold standard engine: Liquidsoap + Icecast. But file-based, no media-server connectors. |
-| Octo | Subsonic-centric radio that learns; per-user personal engagement. |
-| SUB/WAVE | Single shared Icecast broadcast, idioms for station identity. Navidrome-only. |
-| Plexamp | Per-listener endless emulation UX is the bar for Personal mode. |
-| Norrklang | Proves multi-backend (Navidrome/Subsonic/Plex/Jellyfin) connectors are feasible. |
+| Octo      | Subsonic-centric radio that learns; per-user personal engagement.                       |
+| SUB/WAVE  | Single shared Icecast broadcast, idioms for station identity. Navidrome-only.           |
+| Plexamp   | Per-listener endless emulation UX is the bar for Personal mode.                         |
+| Norrklang | Proves multi-backend (Navidrome/Subsonic/Plex/Jellyfin) connectors are feasible.        |
 
 ## 2. Goals / Non-goals
 
 **Goals**
+
 - Connect to one or more music servers: **Subsonic/OpenSubsonic (v1), Jellyfin (v2), Plex with plex.tv OAuth (v3), Emby (v4)**.
 - User builds **stations** from library groupings: genre presets (Classic Rock, Hip-Hop, Ambient, Jazz, etc.), artists, decades/eras, playlists, moods, with weights and custom rules.
 - Each station runs **24/7** in two modes:
@@ -31,7 +37,7 @@ Closest prior art (do **not** reinvent shapes they already proved):
 - Built-in **web player**: station tiles, now-playing, per-station history.
 - **Android app** (phone + Android TV):
   - **Connected mode**: logs into the user's OwnFM server (docker) — browse/listen, cast/skip, station creation allowed.
-  - **Standalone mode**: runs on-device without the server — logs in *directly* to media servers (Plex/Jellyfin/Subsonic), creates stations, plays personal endless radio locally with the on-device engine. (Broadcast mode requires the server; standalone = personal mode only + direct server streaming.)
+  - **Standalone mode**: runs on-device without the server — logs in _directly_ to media servers (Plex/Jellyfin/Subsonic), creates stations, plays personal endless radio locally with the on-device engine. (Broadcast mode requires the server; standalone = personal mode only + direct server streaming.)
 - Music-only core. **Non-goals / explicitly deferred**: AI DJ/voice, TTS, jingles/idents (schema hooks reserved, disabled by default), RDS/ICY now-playing metadata (cheap; Phase 3), podcast/video content.
 
 ## 3. Architecture
@@ -81,6 +87,7 @@ GET    /api/stations/:id/stream         → redirect/info to Icecast URL (broadc
 GET    /rest/*                          minimal OpenSubsonic subset (stations as media)
 POST   /api/stations/:id/m3u            M3U export for tuner/external registration
 ```
+
 Auth: local accounts (server mode); Plex OAuth for Plex connections; per-user personal timelines.
 
 ## 5b. Repository setup — M0
@@ -88,6 +95,7 @@ Auth: local accounts (server mode); Plex OAuth for Plex connections; per-user pe
 Create and scaffold the GitHub repository **`scohoe/ownfm`** (monorepo) under https://github.com/scohoe — using the account's `gh` CLI credentials already available locally (fall back to user auth-token flow if not logged in).
 
 Structure:
+
 ```
 ownfm/
   server/        backend (M1+): TS/Node, Fastify, SQLite
@@ -99,6 +107,7 @@ ownfm/
 ```
 
 M0 acceptance checklist (agent does all):
+
 - `gh repo create scohoe/ownfm --private` — **private repo** under the user's `scohoe` account; if `gh` is not authenticated, first run `gh auth login` with the user.
 - Seed the repo with this plan as `docs/plan.md` plus a README (name OwnFM, one-liner, "in development" status)
 - License: omit until the user decides to publish; when publishing, default suggestion GPL-3.0. For now add a proprietary/"all rights reserved" note in the README footer.
@@ -111,36 +120,45 @@ M0 acceptance checklist (agent does all):
 > **M0 (repo bootstrap, §5b) runs before everything below.**
 
 ### M1 — Backend core + Subsonic (docker)
+
 1. Scaffold backend (TypeScript/Node, Fastify or similar), SQLite, docker-compose with sidecars.
 2. **Subsonic/OpenSubsonic connector** (`search3`, `albumList2?genre=`, `getStarred2`, random, `stream` URLs).
 3. Scheduler personal mode (endless queue, no-repeat, artist separation, weights) + pool guardrail.
 4. Station CRUD API + rules validation. Acceptance: curl-create a station → GET `/personal` yields an infinite, rule-respecting, non-repeating queue.
 
 ### M2 — Broadcast engine (docker)
+
 1. Liquidsoap sidecar wired via telnet/annotations + fallback playlists refreshed by scheduler.
 2. Icecast sidecar, one mount per broadcast station, MP3 192kbps default (bitrate configurable).
 3. Acceptance: `http://host:8000/station-x.mp3` plays indefinitely in VLC/Sonos for two clients → identical timeline.
 
 ### M3 — Web player UI
+
 Station tiles with artwork, create/edit station wizard (genre presets auto-built from library metadata, custom rules editor with weights), now-playing screen, per-station play history, connection setup screen (incl. Plex OAuth), repeat-window warnings surfaced in UI.
 
 ### M4 — Jellyfin + Plex connectors
+
 Jellyfin (REST, genres, filters, auth by server+user). Plex: plex.tv OAuth, music sections, stream/transcode URL minting. Plex playlist-sync option (mirrors station pool/queue into a Plex playlist so Plex clients can approximate personal mode).
 
 ### M5 — OpenSubsonic subset + M3U/tuner integration
+
 Minimal `/rest` endpoint set so stations show up in typical Subsonic apps; M3U export; docs for registering broadcasts in Jellyfin (internet radio via M3U tuner) and Plex (Live TV tuner) so Finamp/Plex clients can tune in.
 
 ### M6 — Android app (phone + Android TV)
+
 Kotlin, Jetpack Compose (+ Compose TV / Leanback), Media3/ExoPlayer:
+
 1. **Standalone core**: direct login to Subsonic + Jellyfin (Plex OAuth on-device next), local scheduler (shared `StationRules` schema in Kotlin), endless personal playback (gapless, background service, notification controls).
 2. TV identity: focus-based UI (tiles + now playing), banner/leanback support.
 3. **Connected mode**: attach to an OwnFM server (URL + login) — same UI, backed by server API, can create stations, listen to broadcast URLs too.
 4. Artwork caching, bitrate caps on cellular, keep-alive of the 24/7 "on air" session (sticky notification, battery-exemption guidance).
 
 ### M7 — Emby connector, dayparting, ICY metadata, OpenSubsonic enhancements
+
 Emby (Jellyfin-family API with capability differences), dayparting, per-mount ICY/RDS now-playing metadata (car displays), optional `introIdents` hook activation (top-of-hour single-source filler) — schema already reserved.
 
 ### Deferred / optional (design for, don't build)
+
 - **AI/TTS persona layer**: modular plugin contract only; off by default; end-user opt-in. Primary-server broadcast dir remains pure music unless enabled.
 - Idents/jingles pipeline (Liquidsoap `single()` source hooks exist in engine already).
 

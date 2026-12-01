@@ -6,13 +6,13 @@ the docs once, then upload the folder to any static web host.
 
 ## Files
 
-| File | Purpose |
-|---|---|
-| `index.html` | All page content and section markup |
-| `styles.css` | Theme, layout, animations (dark + light themes) |
-| `script.js` | Theme toggle, mobile nav, copy button, reveal animations |
-| `assets/ownfm.svg` | Brand mark (a copy of the repo's `ownfm.svg`) |
-| `docs/` | Generated Docusaurus site (created by `npm run docs:build`) |
+| File               | Purpose                                                                     |
+| ------------------ | --------------------------------------------------------------------------- |
+| `index.html`       | All page content and section markup                                         |
+| `styles.css`       | Theme, layout, animations (dark + light themes)                             |
+| `script.js`        | Theme toggle, mobile nav, copy button, reveal animations                    |
+| `assets/ownfm.svg` | Reference copy of the repo's brand mark; the page currently uses inline SVG |
+| `docs/`            | Generated Docusaurus site (created by `npm run docs:build`)                 |
 
 ## Deploy
 
@@ -35,18 +35,26 @@ To preview locally: open `site/index.html` in a browser, or run
 Every link target lives in `index.html`. Search for `github.com/scohoe/ownfm`
 and replace the owner/name if the repo moves. The important ones:
 
-| What | Current target | Where in `index.html` |
-|---|---|---|
-| Download buttons (3×) | `https://github.com/scohoe/ownfm/releases/latest` | nav CTA, hero, CTA section, footer |
-| Docs | `docs/` | nav, hero, footer |
-| Deployment guide | `docs/deployment/` | quick start, footer |
-| API / schema docs | `docs/api/`, `docs/schema/` | footer |
-| Quick start anchor | `.../ownfm#quick-start-docker` | CTA section |
-| Issues / Contributing | `.../issues`, `.../CONTRIBUTING.md` | footer |
+| What                  | Current target                                    | Where in `index.html`              |
+| --------------------- | ------------------------------------------------- | ---------------------------------- |
+| Release links (4×)    | `https://github.com/scohoe/ownfm/releases/latest` | nav CTA, hero, CTA section, footer |
+| Docs                  | `docs/`                                           | nav, hero, footer                  |
+| Project status        | `docs/status/`                                    | footer                             |
+| Deployment guide      | `docs/deployment/`                                | quick start, footer                |
+| API / schema docs     | `docs/api/`, `docs/schema/`                       | footer                             |
+| Quick start anchor    | `.../ownfm#quick-start-docker`                    | CTA section                        |
+| Issues / Contributing | `.../issues`, `.../CONTRIBUTING.md`               | footer                             |
 
 > The `/releases/latest` URL works as soon as you publish your first GitHub
-> Release. Until then it redirects to the repository's Releases tab, which is
-> still a sensible destination.
+> Release. Until then it opens the repository's Releases tab. As of the
+> 2026-11-29 status review, `0.1.0` was release-prepared but no tag or GitHub
+> Release existed, and the repository was still private.
+
+Before publishing the public preview, make the repository and all three GHCR
+packages public. The landing page labels the version as a preview and links to
+release/status information rather than promising that downloadable assets already
+exist. Set the real production URL in `index.html` social metadata (`og:url` and
+an `og:image`) before launch; the repository URL is not a site canonical URL.
 
 If you'd rather serve docs alongside the landing page, point the "Docs" links
 at your own host instead.
@@ -70,8 +78,9 @@ configuration.
 - **Colors / theme:** edit the CSS variables in `:root` (dark) and
   `html[data-theme="light"]` at the top of `styles.css`. The accent gradient is
   `--grad`.
-- **Logo:** `assets/ownfm.svg` (the inline SVG in the header/hero is animated;
-  update both if you change the mark).
+- **Logo:** the header/hero use inline SVG and the favicon uses a data URI.
+  `assets/ownfm.svg` is an unreferenced reference copy; update the inline SVG and
+  favicon if the mark changes, or wire the asset into the page.
 - **Copy:** all text lives in `index.html`.
 - **License line:** the footer reads `Free & open source · GPL-3.0`, matching
   the repo's [LICENSE](../LICENSE). Change it if the license ever changes.

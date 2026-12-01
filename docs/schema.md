@@ -12,6 +12,7 @@ sidebar_position: 2
 > implementations in the same PR. See `CONTRIBUTING.md` §"Contract rules".
 
 Source of truth in code:
+
 - Server: `server/src/connectors/types.ts` (types) + `server/src/stations/schema.ts` (zod validation).
 - Android: `android/app/src/...` Kotlin data classes (M6b — keep in sync).
 
@@ -26,7 +27,7 @@ Connection {
   name: string;
   baseUrl: string;       // e.g. http://navidrome:4533
   auth: ConnectionAuth;
-  libraryIds: string[];  // media-server library/section ids (empty = all)
+  libraryIds: string[];  // persisted library/section ids; not currently used by connectors
   lastSync: string | null; // ISO timestamp
   createdAt: string;
   updatedAt: string;
@@ -34,7 +35,7 @@ Connection {
 
 ConnectionAuth {
   username?: string;     // subsonic
-  password?: string;     // subsonic (may be stored hex-encoded)
+  password?: string;     // subsonic credential (may be hex-encoded for API auth)
   token?: string;        // subsonic token auth / jellyfin api key
   plexToken?: string;    // plex
   userId?: string;       // jellyfin/emby
@@ -84,12 +85,22 @@ LibraryMeta { genres: Genre[]; decades: number[]; playlists: PlaylistRef[]; }
 
 ```ts
 RuleType =
-  "genre" | "artist" | "album" | "track"
-  | "decade" | "year" | "yearRange"
-  | "playlist" | "all"
-  | "bitrate" | "format"
-  | "rating" | "playCount"
-  | "favorites" | "recentlyAdded" | "recentlyPlayed";
+  "genre" |
+  "artist" |
+  "album" |
+  "track" |
+  "decade" |
+  "year" |
+  "yearRange" |
+  "playlist" |
+  "all" |
+  "bitrate" |
+  "format" |
+  "rating" |
+  "playCount" |
+  "favorites" |
+  "recentlyAdded" |
+  "recentlyPlayed";
 ```
 
 ## RuleSpec
@@ -101,7 +112,7 @@ RuleSpec {
   weight: number;         // >= 0.1, selection weight
   min?: number | null;    // range lower bound
   max?: number | null;    // range upper bound
-  op?: "eq" | "gte" | "lte" | "gt" | "lt" | "between" | "contains";
+  op?: "eq" | "gte" | "lte" | "gt" | "lt" | "between" | "contains"; // reserved; connectors currently use min/max
   limit?: number;         // per-rule track cap (int >= 0)
   cap?: number;           // alias for limit
   days?: number;          // recency window in days
@@ -125,7 +136,7 @@ RuleGroup {
 
 ```ts
 StationRules {
-  include: RuleSpec[];    // legacy flat include list (treated as one OR group when groups empty)
+  include: RuleSpec[];    // flat list used when groups is empty; combine mode comes from groupCombine/aliases
   exclude: RuleSpec[];
   groups?: RuleGroup[];   // when present & non-empty, used instead of `include`
   groupCombine?: "and" | "or"; // how top-level groups (or flat includes) combine (default "or")
@@ -140,8 +151,11 @@ StationRules {
 ```
 
 **Combination semantics:**
+
 - Within a `RuleGroup`, `mode` decides AND vs OR of its rules.
-- Top-level: if `groups` is present and non-empty, groups are combined per `groupCombine`; otherwise the flat `include` list is treated as one OR group.
+- Top-level: if `groups` is present and non-empty, groups are combined per
+  `groupCombine`. Otherwise the flat `include` list forms one group whose mode is
+  `groupCombine` / `includeMode` / `combine` (default `or`).
 - `exclude` rules remove matching tracks from the resolved pool.
 
 ## Station
@@ -189,6 +203,7 @@ Connector {
 
 Server validates station/connection payloads with zod schemas in
 `server/src/stations/schema.ts`:
+
 - `RuleSpecSchema`, `RuleGroupSchema`, `StationRulesSchema`
 - `CreateStationSchema`, `PatchStationSchema`
 - `CreateConnectionSchema`, `PatchConnectionSchema`
@@ -199,6 +214,7 @@ aliases, default values, and the `groupCombine`/`includeMode`/`combine` aliases)
 ## Persistence (SQLite)
 
 Tables:
+
 - `connections` — stored connections (auth JSON).
 - `stations` — station rows (rules JSON).
 - `play_history` — per (station, listener) played track keys + timestamps, used for no-repeat.
@@ -212,8 +228,8 @@ See `server/src/db.ts` for the exact schema.
 - Kotlin data classes should mirror these types field-for-field where possible.
 - `StationRules` aliases (`cap`/`limit`, `includeMode`/`combine`/`groupCombine`) must be
   handled identically (normalize on parse).
-- The standalone scheduler reimplements `Scheduler.next()` semantics (no-repeat window,
-  artist separation, weighted pick, relaxations) using the same `StationRules`.
+- An in-memory standalone scheduler scaffold mirrors some `Scheduler.next()`
+  semantics, but it is not wired into the Android UI or playback service yet.
 - The Android `Station` model (see `android/.../data/Models.kt`) is currently a subset
   of the server `Station` (id, name, mode, description, rules, active); createdAt/
   updatedAt/artwork are not yet consumed by the app. Extend when needed.

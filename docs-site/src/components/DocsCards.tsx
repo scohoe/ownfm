@@ -5,6 +5,13 @@ import styles from './DocsCards.module.css';
 
 const cards = [
   {
+    title: 'Project status',
+    description:
+      'Current capabilities, validation results, release readiness, and remaining work.',
+    to: '/status',
+    icon: '📊',
+  },
+  {
     title: 'Deployment',
     description:
       'Run OwnFM with Docker Compose and configure it for production.',

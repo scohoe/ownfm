@@ -19,14 +19,16 @@ artists, decades, custom mixes with weights — then runs them 24/7 in two modes
 
 - **Broadcast** — each station becomes a shared Icecast MP3 stream. Everyone
   tuned in hears the same thing, in any web player, VLC, Sonos, or car.
-- **Personal** — an endless, non-repeating timeline per listener in the built-in
-  web player and Android app (phone + Android TV).
+- **Personal** — non-repeating per-listener queues from the server. The built-in
+  web player supports personal playback, while endless client parity is still in
+  progress (the main Player is batch-limited and Android fetches one track).
 
 :::warning[In development]
 
-The core server, broadcast engine, web player, and Android connected mode are
-available. Android standalone mode and the remaining M7 features are still in
-progress.
+The core server, broadcast engine, and web player are available. Android
+connected mode is a basic scaffold; endless local/background playback, Android
+standalone mode, and the remaining M7 features are still in progress. See [Project status](./status.md) for the full capability matrix,
+validation results, and release state.
 
 :::
 

@@ -11,12 +11,14 @@ decades, custom mixes with weights — then runs them 24/7 in two modes:
   Sonos, hardware internet radios, and cars.
 - **Personal** — an endless, non-repeating personal timeline per listener
   (like Plexamp radio), in OwnFM's built-in web player and the Android app
-  (phone + Android TV), which also runs **standalone** — logging in directly to
-  your media servers with no host server needed.
+  (phone + Android TV). Android connected mode is available; standalone mode
+  (direct media-server login with no OwnFM host) is in progress.
 
-> Status: **0.1.0 public preview**. Broadcast and personal modes, the web player,
-> and Android connected mode are available; Android standalone and remaining M7
-> features are in progress. See [docs/plan.md](docs/plan.md) for the roadmap.
+> Status: **0.1.0 public-preview release candidate (not yet published)**.
+> Broadcast and personal modes, the web player, and Android connected mode are
+> available; Android standalone and remaining M7 features are in progress. See
+> [docs/status.md](docs/status.md) for the current capability matrix and validation
+> results, and [docs/plan.md](docs/plan.md) for the roadmap.
 
 ## Table of contents
 
@@ -42,30 +44,34 @@ decades, custom mixes with weights — then runs them 24/7 in two modes:
 - **Multi-backend connectors**: Subsonic/OpenSubsonic (Navidrome, etc.), Jellyfin,
   Plex (with plex.tv OAuth), Emby (planned).
 - **User-created stations**: genre presets auto-built from library metadata, plus a
-  custom rules editor with AND/OR groups, weights, caps, and exclusions.
-- **Two playback modes**: shared broadcast (Icecast MP3) and personal endless queues.
-- **Built-in web player**: station tiles with artwork, create/edit wizard, now-playing,
-  per-station history, pool-health warnings.
-- **Android app** (phone + Android TV): connected mode talks to your OwnFM server;
-  standalone mode (direct media-server login and on-device scheduling) is in progress.
+  web rules editor with flat include/exclude rules, top-level AND/OR, weights, and
+  caps. The API also supports nested groups, which the web editor does not yet preserve.
+- **Two playback modes**: shared broadcast (Icecast MP3) and server-backed personal
+  queues. The main web Player is currently batch-limited; StationDetail loads more.
+- **Built-in web player**: gradient station avatars, track artwork, create/edit wizard,
+  now-playing, sample/pool tracks, and pool-health warnings. There is no play-history UI yet.
+- **Android app** (phone + Android TV): basic connected mode provides server login,
+  station browsing, single-stream playback, and Cast controls. Endless local/background
+  playback and standalone mode are in progress.
 - **OpenSubsonic subset** at `/rest/*` so stations show up in Feishin/Ultrasonic/Amperfy.
 - **M3U export** for registering broadcasts in Plex/Jellyfin as internet radio.
 - **Web UI extras**: reorderable/persisted station-detail sections, collapsible preset
-  gallery with real-time search/filter/sort, resource & status monitor page, animated
-  brand identity, GitHub link.
-- **Android connected mode**: station browsing, personal/broadcast playback, Google Cast
-  (Cast SDK) with expanded controls.
+  gallery with search/category filters, station-list search/filter/sort, resource &
+  status monitor page, animated brand identity, GitHub link.
+- **Android connected mode**: station browsing, single-stream personal/broadcast playback,
+  and Google Cast scaffolding; endless queue/background parity remains open.
 - **Resource monitoring**: `/api/metrics` (+ aliases) exposing uptime, CPU, memory,
   station/connection counts; web Resources page polls every 10s.
 - **Pool-size guardrail**: warns and auto-caps no-repeat windows when a pool is too small.
-- **No permanent media copying**: the scheduler reads live through connectors;
-  broadcast mode temporarily caches up to 200 tracks for Liquidsoap.
-- **Top-of-hour idents / AI DJ**: reserved hooks, off by default (design for, don't build).
+- **No full-library duplication**: the scheduler reads live through connectors;
+  broadcast mode keeps a bounded persistent cache of up to 200 tracks per station.
+- **Reserved extension hooks**: dayparting, crossfade, top-of-hour idents, and
+  AI/TTS are design/schema space only, off by default, and not shipped features.
 
 ## Architecture
 
 ```
-   web UI ───┐                    ┌── Connectors: Subsonic | Jellyfin | Plex | Emby
+   web UI ───┐                    ┌── Connectors: Subsonic | Jellyfin | Plex
  Android ────┼──▶ Station API ◀───┤      (normalized Track model)
  Plex/VLC/ ──┤    (auth, CRUD,    │
  Sonos/car ──┘     playback)      ├── Scheduler: rules → ordered stream,
@@ -76,14 +82,15 @@ decades, custom mixes with weights — then runs them 24/7 in two modes:
 
 - **Backend**: TypeScript/Node (Fastify), SQLite. Docker Compose (app + Liquidsoap + Icecast).
 - **Scheduler is dynamic**: reads live library through connectors.
-- **Standalone app engine (Android)**: reimplements the personal-mode scheduler in
-  Kotlin (shared `StationRules` schema), decodes via Media3/ExoPlayer streaming
-  directly from the media server. No Liquidsoap on device.
+- **Planned standalone app engine (Android)**: will reimplement the personal-mode
+  scheduler in Kotlin (shared `StationRules` schema) and stream through Media3.
+  This mode is in progress; no Liquidsoap is planned on device.
 - **Surfaces for existing apps**: Icecast MP3 URLs (universal); OpenSubsonic subset;
   optional M3U tuner registration.
 
-See [docs/plan.md](docs/plan.md) §3 for the full architecture and [docs/schema.md](docs/schema.md)
-for the cross-platform data contract.
+See [docs/architecture.md](docs/architecture.md) for the implemented runtime
+architecture and [docs/schema.md](docs/schema.md) for the cross-platform data
+contract. The original roadmap remains in [docs/plan.md](docs/plan.md).
 
 ## Quick start (Docker)
 
@@ -106,12 +113,12 @@ Generate the separate AES credential key with
 Back up `CREDENTIALS_ENCRYPTION_KEY`; losing it makes stored media credentials
 unreadable. Existing plaintext credentials are migrated automatically on startup.
 
-### Use the published image
+### Use a published image (after release)
 
-The `0.1.0` release publishes three AMD64/ARM64 images: the OwnFM server,
-Icecast, and Liquidsoap. Once the release is available, download the standalone
-Compose file and example environment—no repository checkout or `engine/` files
-are needed:
+The release workflow is configured to publish three AMD64/ARM64 images: the
+OwnFM server, Icecast, and Liquidsoap. After `v0.1.0` is published, download the
+standalone Compose file and example environment—no repository checkout or
+`engine/` files are needed:
 
 ```bash
 curl -fLO https://github.com/scohoe/ownfm/releases/download/v0.1.0/docker-compose.release.yml
@@ -206,17 +213,17 @@ See [docs/m3u-tuner.md](docs/m3u-tuner.md):
 
 ## Repository layout
 
-| Path                         | Purpose                                                 | Milestone |
-| ---------------------------- | ------------------------------------------------------- | --------- |
-| `server/`                    | Backend: connectors, scheduler, API                     | M1+       |
-| `engine/`                    | Liquidsoap + Icecast broadcast sidecars & glue          | M2        |
-| `web/`                       | Built-in web player UI (React/Vite)                     | M3        |
-| `android/`                   | Kotlin app: phone + Android TV (connected & standalone) | M6        |
-| `docs/`                      | Documentation source (Markdown/MDX)                     | ongoing   |
-| `docs-site/`                 | Docusaurus configuration and static docs build          | ongoing   |
-| `site/`                      | Landing page + generated documentation site             | ongoing   |
-| `docker-compose.yml`         | Local source-build stack                                | M0        |
-| `docker-compose.release.yml` | Standalone published-image deployment                   | release   |
+| Path                         | Purpose                                                            | Milestone |
+| ---------------------------- | ------------------------------------------------------------------ | --------- |
+| `server/`                    | Backend: connectors, scheduler, API                                | M1+       |
+| `engine/`                    | Liquidsoap + Icecast broadcast sidecars & glue                     | M2        |
+| `web/`                       | Built-in web player UI (React/Vite)                                | M3        |
+| `android/`                   | Kotlin app: phone + Android TV (connected; standalone in progress) | M6        |
+| `docs/`                      | Documentation source (Markdown/MDX)                                | ongoing   |
+| `docs-site/`                 | Docusaurus configuration and static docs build                     | ongoing   |
+| `site/`                      | Landing page + generated documentation site                        | ongoing   |
+| `docker-compose.yml`         | Local source-build stack                                           | M0        |
+| `docker-compose.release.yml` | Standalone published-image deployment                              | release   |
 
 ## Application surfaces
 
@@ -225,13 +232,16 @@ See [docs/m3u-tuner.md](docs/m3u-tuner.md):
 Pages: Login, Stations (list + search/filter/sort), Station new/edit (preset gallery
 with real-time search, rule builder with AND/OR groups, weights, caps, live pool
 preview), Station detail (reorderable/persisted sections, broadcast + personal
-players, pool health, sample tracks, refresh), Connections (setup + test + library
-meta), Resources (status & resource monitor).
+players, pool health, sample tracks, refresh), Player, Connections (setup + test +
+library meta), Resources (status & resource monitor), and Settings (stream/player
+options and user management). The main Player currently loads admin-only settings
+and stops after its first 12-track personal batch.
 
 ### Android (`android/`)
 
-- Connected mode: server URL + login, station list, playback, Google Cast with
-  expanded controls, persisted prefs.
+- Connected mode (basic): server URL + login, station list, single-stream playback,
+  Google Cast scaffolding, persisted prefs. Local ExoPlayer/background queues and
+  endless personal playback are not wired yet.
 - Standalone mode (in progress): direct media-server login, on-device scheduler,
   personal playback, TV/Leanback focus UI.
 
@@ -314,7 +324,8 @@ directly to `site/docs/`, alongside the landing page.
 ```bash
 npm run docs:install
 npm run docs:dev       # preview at http://localhost:3000/docs/
-npm run docs:build     # static output in site/docs/
+npm run docs:build     # static output in site/docs/ + artifact check
+npm run docs:check     # repeat the generated-artifact check
 npm run docs:serve     # preview the production build
 ```
 
@@ -335,7 +346,7 @@ follow [docs/release-guide.md](docs/release-guide.md).
 - Release metadata: `npm run release:check`.
 - Formatting: `npm run format:check`.
 - CI: `.github/workflows/ci.yml` runs formatting, release metadata checks, server
-  typecheck+tests, web typecheck+build, docs typecheck+build, both Compose validations,
+  typecheck+tests, web typecheck+build, docs typecheck+build+artifact check, both Compose validations,
   all three image builds, server/full-stack smoke tests, and Android lint.
 
 Connector tests use recorded fixtures (no live media server required). Scheduler
@@ -367,27 +378,31 @@ Full reference: [docs/api.md](docs/api.md). Quick summary:
 
 ## Milestone status
 
-| Milestone                     | Status | Notes                                                       |
-| ----------------------------- | ------ | ----------------------------------------------------------- |
-| M0 Repo bootstrap             | ✅     |                                                             |
-| M1 Backend core + Subsonic    | ✅     | Fastify + SQLite                                            |
-| M2 Broadcast engine           | ✅     | Icecast + Liquidsoap; mksafe fix                            |
-| M3 Web player UI              | ✅     | React/Vite SPA                                              |
-| M4 Jellyfin + Plex connectors | ✅     |                                                             |
-| M5 OpenSubsonic + M3U tuner   | ✅     |                                                             |
-| M6 Android scaffold           | ✅     | builds green                                                |
-| M6b Android connected mode    | ✅     | connected-mode UI, playback, Google Cast                    |
-| M6b Android standalone mode   | ⏳     | direct media-server login + on-device scheduler (pending)   |
-| M7 Emby/dayparting/ICY/idents | 🚧     | ICY now-playing shipped; Emby/dayparting/RDS/idents pending |
+See [docs/status.md](docs/status.md) for the full project-status report, including
+release readiness and the 2026-11-29 validation snapshot.
+
+| Milestone                     | Status | Notes                                                        |
+| ----------------------------- | ------ | ------------------------------------------------------------ |
+| M0 Repo bootstrap             | ✅     |                                                              |
+| M1 Backend core + Subsonic    | ✅     | Fastify + SQLite                                             |
+| M2 Broadcast engine           | ✅     | Icecast + Liquidsoap; mksafe fix                             |
+| M3 Web player UI              | ✅     | React/Vite SPA                                               |
+| M4 Jellyfin + Plex connectors | ✅     |                                                              |
+| M5 OpenSubsonic + M3U tuner   | ✅     |                                                              |
+| M6 Android scaffold           | ✅     | builds green                                                 |
+| M6b Android connected mode    | 🚧     | basic UI, single-stream playback, Cast; queue parity pending |
+| M6b Android standalone mode   | ⏳     | direct media-server login + on-device scheduler (pending)    |
+| M7 Emby/dayparting/ICY/idents | 🚧     | ICY now-playing shipped; Emby/dayparting/RDS/idents pending  |
 
 ## Troubleshooting
 
 - **Empty pool / "Pool is empty"**: widen include rules or check the connection's
   **Load library**. Verify the media server is reachable from the container
   (`docker compose exec server wget -qO- <server-url>`).
-- **Broadcast silence**: Liquidsoap couldn't fetch media-server URLs. Ensure the
-  server is reachable from the `liquidsoap` container and that Subsonic stream URLs
-  carry auth in the query string (they do by default).
+- **Broadcast silence**: ensure the server can reach the media server and that
+  Liquidsoap can read the shared cache. Remote fallback URLs use the OwnFM proxy,
+  so Liquidsoap must also reach `SERVER_INTERNAL_URL`; direct media-server access
+  from Liquidsoap is needed only in no-cache mode.
 - **401 on /rest**: pass the configured `ADMIN_USER` and `ADMIN_PASSWORD` in the
   Subsonic client. Open mode is only available outside production.
 - **Container won't start**: check `docker compose logs server`. Production requires
@@ -409,8 +424,9 @@ Android). Highlights:
 
 - **Pool is empty / no-repeat auto-capped** — widen rules; see
   [docs/station-rules.md](docs/station-rules.md).
-- **Broadcast silence** — media server must be reachable from the `liquidsoap`
-  container; see [docs/testing-working-model.md](docs/testing-working-model.md).
+- **Broadcast silence** — check server-to-media-server access, the shared cache,
+  and Liquidsoap-to-server-proxy access; see
+  [docs/testing-working-model.md](docs/testing-working-model.md).
 - **401 on `/rest`** — use the configured admin credentials; production does not allow open mode.
 
 ## Contributing

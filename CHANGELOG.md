@@ -6,6 +6,15 @@ All notable changes to OwnFM are documented here. Format follows
 
 ## [Unreleased]
 
+### Documentation
+
+- Added a public project-status page with capability, validation, release, and
+  backlog snapshots.
+- Refreshed deployment, architecture, API, testing, handoff, and landing-page
+  documentation to match the implemented server and client behavior.
+- Fixed the Docusaurus ESM/CommonJS build failure and added a generated-artifact
+  check for missing routes and runtime-error screens.
+
 ### In progress
 
 - M7: Emby connector, dayparting, RDS metadata, top-of-hour idents.
@@ -13,7 +22,7 @@ All notable changes to OwnFM are documented here. Format follows
   scheduler, and TV/Leanback UX.
 - Password reset, per-user player settings, and credential-key rotation.
 
-## [0.1.0] - 2026-11-28 — first public preview
+## [0.1.0] - 2026-11-28 — first public preview (release candidate)
 
 ### Added
 
@@ -34,9 +43,9 @@ All notable changes to OwnFM are documented here. Format follows
 - Stabilized broadcast streaming and improved player UX.
 - Production image now uses locked dependencies, runs as a non-root user, and
   includes a health check.
-- Compose supports published release images and pinned, multi-architecture
+- Compose supports versioned release images and pinned, multi-architecture
   Icecast/Liquidsoap sidecars.
-- Releases include self-contained sidecar images and a standalone Compose file;
+- Release packaging includes self-contained sidecar images and a standalone Compose file;
   deployment no longer requires repository engine files or host bind mounts.
 
 ### Fixed

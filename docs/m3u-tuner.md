@@ -33,8 +33,9 @@ Point the client at `http://<ownfm-host>:4550` with your OwnFM admin credentials
 
 - The stream is a shared timeline: every listener hears the same thing.
 - For personal (non-broadcast) stations, use the built-in web player or Android app.
-- Media-server stream URLs must be reachable from the Liquidsoap container for
-  the broadcast to have audio.
+- The server must reach the media server. Liquidsoap normally reads cached local
+  files; remote fallback URLs use the OwnFM proxy, so Liquidsoap must also reach
+  `SERVER_INTERNAL_URL`.
 - In non-open mode, `/api/stations/:id/m3u` requires Bearer authentication.
   Jellyfin and Plex tuner requests cannot attach that header directly, so use
   open mode on a trusted network or configure a reverse proxy to add the header.

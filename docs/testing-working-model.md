@@ -1,4 +1,4 @@
-# Testing the OwnFM working model (pre-Android)
+# Testing the OwnFM working model
 
 This guide walks through running the full OwnFM stack and verifying both
 **broadcast** (shared Icecast stream) and **personal** (endless per-listener) modes
@@ -6,7 +6,7 @@ against a real media server.
 
 ## 1. Prerequisites
 
-- Docker + Docker Compose (verified: 28.x).
+- Docker + Docker Compose v2.
 - A music server reachable from the Docker host:
   - **Navidrome / any Subsonic** (easiest), or
   - **Jellyfin**, or
@@ -17,18 +17,21 @@ against a real media server.
 
 ```bash
 cd ownfm
-cp .env.example .env   # edit as needed
+cp .env.example .env
+# Replace the admin password, JWT/proxy/encryption keys, and Icecast passwords.
 docker compose up -d --build
 ```
 
 Services:
+
 - OwnFM API + web UI: `http://<host>:4550`
 - Icecast (broadcast mounts): `http://<host>:8000`
 - Liquidsoap reads playlists from the shared `ownfm_playlists` volume.
 
 Verify:
+
 ```bash
-curl http://<host>:4550/healthz          # {"ok":true,"openMode":true}
+curl http://<host>:4550/healthz          # {"ok":true,"openMode":false,...}
 curl -s http://<host>:8000/ | head       # Icecast status page
 ```
 
@@ -51,12 +54,14 @@ Click **Test** (should report OK) then **Load library** to confirm genres/decade
 ## 4. Create a station
 
 **Stations → + New station**:
+
 - Name it (e.g. "Rock Radio").
 - Mode: **Both** (broadcast + personal) to test both.
 - Include rules: e.g. Genre = Rock (weight 1). Add more rules/weights as desired.
 - Watch the pool-size / no-repeat warning under the station after creation.
 
 Open the station page:
+
 - **Pool** line shows track count, tracks/hour, no-repeat cap, and any warning.
 - **Broadcast stream** URL is shown (e.g. `http://host:8000/rock-radio.mp3`).
 - **Personal** player: press play, use Next; tracks should not repeat within the window.
@@ -77,6 +82,7 @@ tune in. The **Refresh playlist** button regenerates the track list immediately.
 ## 6. Register broadcasts in existing apps (M5)
 
 See `docs/m3u-tuner.md`:
+
 - Jellyfin/Plex: add the M3U tuner URL `http://<host>:4550/api/stations/<id>/m3u`.
 - Subsonic apps: point at `http://<host>:4550` — broadcast stations appear under
   **Internet Radio**.
@@ -86,12 +92,18 @@ See `docs/m3u-tuner.md`:
 - **Empty pool / "Pool is empty"**: widen the include rules or check the connection's
   **Load library** output. Verify the media server is reachable from the container
   (`docker compose exec server wget -qO- <server-url>`).
-- **Broadcast silence**: Liquidsoap couldn't fetch media-server URLs. Ensure the
-  server is reachable from the `liquidsoap` container (same network) and that
-  Subsonic stream URLs carry auth in the query string (they do by default).
-- **401 on /rest**: set `ADMIN_PASSWORD` in `.env` and pass the same credentials
-  in the Subsonic client, or leave it empty for open dev mode.
-- **Container won't start**: check `docker compose logs server`.
+- **Broadcast silence**: ensure the server can reach the media server and that
+  Liquidsoap can read the shared cache. Remote fallback URLs use the OwnFM proxy,
+  so Liquidsoap must also reach `SERVER_INTERNAL_URL`; direct media-server access
+  from Liquidsoap is needed only in no-cache mode.
+- **401 on /rest**: pass the configured `ADMIN_USER` and `ADMIN_PASSWORD` in the
+  Subsonic client. Open mode is available only outside production.
+- **Container won't start**: check `docker compose logs server`. Production
+  requires non-placeholder admin, JWT, broadcast-proxy, credential-encryption,
+  and Icecast credentials.
+- **Authenticated M3U tuner**: Plex/Jellyfin cannot attach a Bearer header. Use a
+  trusted reverse proxy or register the raw public Icecast URL; see
+  `docs/m3u-tuner.md`.
 
 ## 8. Tear down
 
@@ -100,16 +112,32 @@ docker compose down          # keep data
 docker compose down -v       # also remove volumes
 ```
 
-## What's verified so far (automated)
+## Automated baseline (2026-11-29)
 
-- 24 server tests (connectors, scheduler, API, REST) — all green.
-- CI: server typecheck+tests, web typecheck+build, compose syntax — all green.
-- Live: full `docker compose up` boots all 3 services; web UI loads; Icecast mount
-  serves `audio/mpeg`; broadcast playlist pipeline wired (liquidsoap → icecast).
-- Engine verified separately: liquidsoap fetched a remote MP3 and broadcast it
-  (HTTP 200, audio/mpeg).
+The following checks passed during the project-status review:
 
-## Next: M6 (Android)
+- `npm run typecheck` — server and web.
+- `npm test` — 12 server test files, 157 tests.
+- `npm run build` — server and production web bundle.
+- `npm run docs:typecheck` and `npm run docs:build`.
+- `npm run release:check`.
+- Both development and standalone release Compose configurations validate.
+- Android Gradle lint passes.
 
-Once the working model is validated against a real media server, proceed to M6
-(phone + Android TV app, connected + standalone modes). See `docs/plan.md` §M6.
+These automated checks do not prove live media-server or external-client
+behavior. Before release, also run:
+
+```bash
+docker compose build
+bash scripts/smoke-container.sh ownfm-server:dev
+bash scripts/smoke-stack.sh docker-compose.yml local
+```
+
+Then repeat the broadcast/personal walkthrough above against a real media server
+and record any client-specific differences.
+
+## Current remaining work
+
+Android connected mode and ICY now-playing metadata are implemented. Android
+standalone mode and the remaining M7 features are still in progress. See
+[`status.md`](status.md) and [`todo.md`](todo.md) for the current roadmap.

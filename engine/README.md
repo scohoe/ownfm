@@ -14,18 +14,20 @@ Broadcast engine assets (**M2**): Liquidsoap + Icecast.
   with the assets above baked in.
 
 Compose builds local `ownfm-icecast:dev` / `ownfm-liquidsoap:dev` images by default.
-Releases publish `ghcr.io/scohoe/ownfm-icecast` and `ownfm-liquidsoap` for
-AMD64/ARM64; `docker-compose.release.yml` pulls them without any host bind mounts.
+The release workflow is configured to publish `ghcr.io/scohoe/ownfm-icecast` and
+`ownfm-liquidsoap` for AMD64/ARM64; after publication,
+`docker-compose.release.yml` pulls them without any host bind mounts.
 Both Dockerfiles pin their upstream base images by digest. Set
 `ICECAST_SOURCE_PASSWORD` to a non-default value; generated Liquidsoap scripts
 read it from the environment rather than embedding it.
 
 ## How it fits together
 
-1. The OwnFM **server** resolves a broadcast station's pool, writes a `.m3u` of
-   media-server stream URLs into the shared `ownfm_playlists` volume (one file
-   per station: `<slug>.m3u`), and also writes `stations.json` listing broadcast
-   stations. It also regenerates `/playlists/radio.liq` (one mount per station).
+1. The OwnFM **server** resolves a broadcast station's pool, downloads up to 200
+   tracks into `cache/<slug>/`, and writes a `.m3u` of local cache paths into the
+   shared `ownfm_playlists` volume (one file per station: `<slug>.m3u`). If a
+   download falls back to a remote URL, it uses the OwnFM proxy. The server also
+   writes `stations.json` and regenerates `/playlists/radio.liq`.
 2. **Liquidsoap** reads those playlist files (reloading on change) and broadcasts
    each to its Icecast mount.
 3. **Icecast** serves `http://host:8000/<slug>.mp3`.
@@ -39,10 +41,11 @@ outside the container and defaults to `/playlists/radio.liq`.
 
 ## Notes
 
-- Media-server stream URLs must be reachable from the `liquidsoap` container
-  (put both on the same Docker network, or point at a host-reachable URL).
-- Subsonic stream URLs carry auth in the query string, so Liquidsoap can fetch
-  them without extra headers.
+- The server must reach the media server. Liquidsoap normally reads local cache
+  files from the shared volume; remote fallback URLs go through the OwnFM proxy,
+  so Liquidsoap must reach `SERVER_INTERNAL_URL`.
+- Direct media-server access from Liquidsoap is required only in no-cache mode.
+  Subsonic stream URLs carry auth in the query string for server-side downloads.
 - Top-of-hour idents / AI voice are reserved hooks (off by default) — see
   `introIdents` in the station rules schema.
 - Liquidsoap 2.4.6: `crossfade`/`fallback` params (`start_next`, `track_sensitive`)
