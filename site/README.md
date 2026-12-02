@@ -44,11 +44,28 @@ and replace the owner/name if the repo moves. The important ones:
 | API / schema docs     | `docs/api/`, `docs/schema/`                       | footer                             |
 | Quick start anchor    | `.../ownfm#quick-start-docker`                    | CTA section                        |
 | Issues / Contributing | `.../issues`, `.../CONTRIBUTING.md`               | footer                             |
+| Support section       | `#support`                                        | nav, footer                        |
+| Donation links (4×)   | Ko-fi, Buy Me a Coffee, Liberapay, Patreon        | support section, footer            |
 
 > The `/releases/latest` URL works as soon as you publish your first GitHub
 > Release. Until then it opens the repository's Releases tab. As of the
 > 2026-11-29 status review, `0.1.0` was release-prepared but no tag or GitHub
 > Release existed, and the repository was still private.
+
+### Donation links
+
+The support section and footer link to the maintainer's existing accounts:
+
+| Platform        | URL                                |
+| --------------- | ---------------------------------- |
+| Ko-fi           | `https://ko-fi.com/scohoe`         |
+| Buy Me a Coffee | `https://buymeacoffee.com/scohoeo` |
+| Liberapay       | `https://liberapay.com/scohoe/`    |
+| Patreon         | `https://patreon.com/scohoe`       |
+
+Note the Buy Me a Coffee handle is `scohoeo` (two "o"s). The same four accounts
+are listed in the root `README.md` and configured for GitHub's Sponsor button in
+`.github/FUNDING.yml`; update all three when an account changes.
 
 Before publishing the public preview, make the repository and all three GHCR
 packages public. The landing page labels the version as a preview and links to

@@ -37,6 +37,7 @@ decades, custom mixes with weights — then runs them 24/7 in two modes:
 - [Troubleshooting](#troubleshooting)
 - [FAQ](#faq)
 - [Contributing](#contributing)
+- [Support the project](#support-the-project)
 - [License](#license)
 
 ## Features
@@ -434,6 +435,26 @@ Android). Highlights:
 Conventional Commits, PRs against `main` — see [CONTRIBUTING.md](CONTRIBUTING.md).
 Contract rules for `StationRules`/`Track` schema changes: update
 [docs/schema.md](docs/schema.md) and both platform implementations in the same PR.
+
+## Support the project
+
+OwnFM is free software (GPL-3.0) with no paid tier and no feature paywall. Donations
+help cover hosting and development time for the remaining Android, Emby, and
+dayparting work. Pick whichever platform you already use:
+
+| Platform                                            | Good for                                   | Link                               |
+| --------------------------------------------------- | ------------------------------------------ | ---------------------------------- |
+| [Ko-fi](https://ko-fi.com/scohoe)                   | One-off tip, lowest friction               | `https://ko-fi.com/scohoe`         |
+| [Buy Me a Coffee](https://buymeacoffee.com/scohoeo) | One-off tip or membership                  | `https://buymeacoffee.com/scohoeo` |
+| [Liberapay](https://liberapay.com/scohoe/)          | Recurring support, nonprofit/FOSS-friendly | `https://liberapay.com/scohoe/`    |
+| [Patreon](https://patreon.com/scohoe)               | Recurring support with tiers               | `https://patreon.com/scohoe`       |
+
+Not a donor? [Report an issue](https://github.com/scohoe/ownfm/issues),
+[contribute code](CONTRIBUTING.md), or star the repo — all of it helps.
+
+The same links power the repository's **Sponsor** button via
+[`.github/FUNDING.yml`](.github/FUNDING.yml) and appear on the
+[landing page](site/index.html). Keep all three in sync when an account changes.
 
 ## Prior art we stand on / diverge from
 
