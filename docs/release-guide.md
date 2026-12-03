@@ -98,8 +98,8 @@ files — not required to enforce the license.
 git tag -a v0.1.0 -m "OwnFM v0.1.0 — public preview"
 git push origin v0.1.0
 
-# 2. create the GitHub Release (auto-generated notes from merged PRs)
-gh release create v0.1.0 --title "OwnFM v0.1.0" --generate-notes
+# 2. create the GitHub Release (curated notes from RELEASE_NOTES.md)
+gh release create v0.1.0 --title "OwnFM v0.1.0" --notes-file RELEASE_NOTES.md
 ```
 
 If you use the workflow below, it creates the GitHub Release for you — just
@@ -158,11 +158,12 @@ transition separately before release.
   and runs Android lint,
 - sets up QEMU + Buildx and publishes all three images for **amd64 and arm64**,
 - logs into GHCR with `GITHUB_TOKEN`,
-- tags each image with the version, major/minor, `latest` (stable tags only), and
-  commit SHA using `docker/metadata-action`,
+- tags each image with the version, major/minor, and commit SHA using
+  `docker/metadata-action`; `latest` is applied only to stable `1.x`+ tags, so
+  the `0.x` preview line is never the default `latest`,
 - pushes an SBOM and build provenance with each image,
 - pulls the published images and smoke-tests the standalone release Compose file,
-- creates the GitHub Release with generated notes and attaches the standalone
+- creates the GitHub Release using `RELEASE_NOTES.md` as the body and attaches the standalone
   `docker-compose.release.yml` plus `.env.example` only after all checks succeed.
 
 Required repo settings: **Settings → Actions → General → Workflow permissions →
