@@ -53,7 +53,8 @@ if [ "$(docker inspect --format '{{.State.Health.Status}}' "$NAME")" != "healthy
   exit 1
 fi
 
-if [ "$(docker inspect --format '{{.Config.User}}' "$NAME")" != "node" ]; then
+process_user=$(docker exec "$NAME" ps -o user=,pid=,comm= | awk '$2 == 1 { print $1 }')
+if [ "$process_user" != "node" ]; then
   echo "Production image must run as the node user" >&2
   exit 1
 fi

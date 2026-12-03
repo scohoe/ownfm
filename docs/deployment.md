@@ -142,8 +142,10 @@ Broadcast playlists refresh automatically; cached tracks are reused. Keep the sa
 `CREDENTIALS_ENCRYPTION_KEY` across upgrades; key rotation is not automatic, so
 changing it requires re-entering connection credentials.
 
-When upgrading from an older image that ran as root, existing named volumes may
-need a one-time ownership migration (skip this for fresh installations):
+When upgrading from an older image that ran as root, the startup entrypoint
+repairs `/data` and `/playlists` ownership automatically before dropping to the
+unprivileged runtime user, so no manual migration is needed. If you override the
+container user or entrypoint, you can run the migration manually instead:
 
 ```bash
 docker compose run --rm --user root --entrypoint sh server -c "chown -R node:node /data /playlists"

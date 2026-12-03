@@ -35,8 +35,11 @@ COPY --from=webbuild /web/dist ./web/dist
 
 # Docker copies this ownership into new named volumes. Existing volumes created
 # by older root-run images may need their ownership migrated once; see docs.
-RUN mkdir -p /data /playlists && chown node:node /data /playlists
-USER node
+RUN apk add --no-cache su-exec \
+    && mkdir -p /data /playlists && chown node:node /data /playlists
+COPY server/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 EXPOSE 4550
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

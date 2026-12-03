@@ -15,6 +15,11 @@ All notable changes to OwnFM are documented here. Format follows
 - Fixed the Docusaurus ESM/CommonJS build failure and added a generated-artifact
   check for missing routes and runtime-error screens.
 
+### Fixed
+
+- Upgrades from older root-run images now repair persistent-volume ownership
+  automatically at startup before dropping to the unprivileged runtime user.
+
 ### In progress
 
 - M7: Emby connector, dayparting, RDS metadata, top-of-hour idents.
