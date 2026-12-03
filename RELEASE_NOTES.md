@@ -37,7 +37,7 @@ release:
 
 ```bash
 curl -fLO https://github.com/scohoe/ownfm/releases/download/v0.1.0/docker-compose.release.yml
-curl -fLO https://github.com/scohoe/ownfm/releases/download/v0.1.0/.env.example
+curl -fLo .env.example https://github.com/scohoe/ownfm/releases/download/v0.1.0/default.env.example
 cp .env.example .env
 # Replace every required secret before starting.
 docker compose -f docker-compose.release.yml up -d

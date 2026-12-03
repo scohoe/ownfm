@@ -128,6 +128,9 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ matrix.image }}
+          # Disable metadata-action's default `latest` so the explicit tag below
+          # can reserve it for stable (non-0.x) releases only.
+          flavor: latest=false
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}

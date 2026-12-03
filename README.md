@@ -123,7 +123,7 @@ standalone Compose file and example environment—no repository checkout or
 
 ```bash
 curl -fLO https://github.com/scohoe/ownfm/releases/download/v0.1.0/docker-compose.release.yml
-curl -fLO https://github.com/scohoe/ownfm/releases/download/v0.1.0/.env.example
+curl -fLo .env.example https://github.com/scohoe/ownfm/releases/download/v0.1.0/default.env.example
 cp .env.example .env
 # Edit .env and replace every required secret.
 docker compose -f docker-compose.release.yml up -d

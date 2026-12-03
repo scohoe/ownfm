@@ -164,7 +164,9 @@ transition separately before release.
 - pushes an SBOM and build provenance with each image,
 - pulls the published images and smoke-tests the standalone release Compose file,
 - creates the GitHub Release using `RELEASE_NOTES.md` as the body and attaches the standalone
-  `docker-compose.release.yml` plus `.env.example` only after all checks succeed.
+  `docker-compose.release.yml` plus the example environment (published as
+  `default.env.example`, since GitHub renames dotfiles in Release assets) only
+  after all checks succeed.
 
 Required repo settings: **Settings → Actions → General → Workflow permissions →
 Read and write permissions**, and (for a private repo)
@@ -175,7 +177,7 @@ Users consume a fixed version without building or cloning the repository:
 
 ```bash
 curl -fLO https://github.com/scohoe/ownfm/releases/download/v0.1.0/docker-compose.release.yml
-curl -fLO https://github.com/scohoe/ownfm/releases/download/v0.1.0/.env.example
+curl -fLo .env.example https://github.com/scohoe/ownfm/releases/download/v0.1.0/default.env.example
 cp .env.example .env
 # Replace every required secret in .env.
 docker compose -f docker-compose.release.yml up -d
