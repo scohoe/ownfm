@@ -1,13 +1,14 @@
 # OwnFM — Agent handoff
 
-> **Refreshed:** 2026-11-29
+> **Refreshed:** 2026-12-15
 >
-> **Version:** `0.1.0` release candidate
+> **Version:** `0.1.1` public preview (published 2026-12-15)
 >
-> **Repository:** `scohoe/ownfm` (currently private), default branch `main`
+> **Repository:** `scohoe/ownfm` (public), default branch `main`
 >
-> **Release state:** metadata and workflows are ready; no remote tag or GitHub
-> Release exists yet.
+> **Release state:** `v0.1.0` published 2026-12-03 and `v0.1.1` published
+> 2026-12-15, each with GHCR images plus `docker-compose.release.yml` and
+> `default.env.example` release assets. See `docs/status.md`.
 
 This is the current implementation handoff. It replaces older notes that
 described broadcast metadata as flaky, the repository as proprietary, or Android
@@ -120,7 +121,7 @@ in-memory scheduler are also unwired stubs.
 | `docs-site/docusaurus.config.ts`             | Public docs inclusion, metadata, navbar, footer.                   |
 | `docs-site/sidebars.ts`                      | Public documentation navigation.                                   |
 
-## 5. Validation baseline (2026-11-29)
+## 5. Validation baseline (2026-12-15)
 
 Passed against the reviewed working tree:
 
@@ -135,9 +136,11 @@ Passed against the reviewed working tree:
 - `docker compose -f docker-compose.release.yml config -q`
 - `android/gradlew.bat lint`
 
-Not claimed by this baseline: production image builds, full-stack smoke tests,
-live media-server playback, physical Android/Cast testing, or a published
-release. Run the smoke scripts before tagging:
+Not claimed by this local baseline: live media-server playback or physical
+Android/Cast testing. Production image builds and full-stack smoke tests run in
+CI and in the tag-triggered release workflow (both green for `v0.1.0` and
+`v0.1.1`). Run the smoke scripts locally before tagging when Docker is
+available:
 
 ```bash
 docker compose build
@@ -147,27 +150,29 @@ bash scripts/smoke-stack.sh docker-compose.yml local
 
 ## 6. Release state
 
-- Versions agree at `0.1.0` across npm packages, Android, the landing page,
+- Versions agree at `0.1.1` across npm packages, Android, the landing page,
   `.env.example`, and the changelog.
-- `.github/workflows/release.yml` is configured to publish three multi-arch GHCR
-  images and create a GitHub Release with the standalone Compose file.
+- `.github/workflows/release.yml` publishes three multi-arch GHCR images and
+  creates a GitHub Release with the standalone Compose file and example
+  environment (asset name `default.env.example`).
 - `docker-compose.release.yml` has no build contexts or engine bind mounts.
-- The GitHub repository is currently private, no remote version tag exists, and
-  `gh release view v0.1.0` reports no Release.
-- Before public publication, make the repository and all three GHCR packages
-  public, run a clean-clone/full-stack smoke test, and decide whether to attach a
-  signed Android APK.
+- The GitHub repository and all three GHCR packages are public;
+  `gh release view v0.1.1` reports the published Release with both assets.
+- `v0.1.1` fixed the `0.1.0` packaging defect where a Docker `latest` tag was
+  published for the `0.x` line (`flavor: latest=false` now reserves it for
+  stable `1.x`+). Open: decide whether to attach a signed Android APK to a
+  future release.
 
 ## 7. Remaining work
 
 ### Highest priority
 
-1. Publish the prepared `0.1.0` preview after release checks and visibility
-   changes.
-2. Fix client parity: non-admin main Player access, endless web personal batch
+1. Fix client parity: non-admin main Player access, endless web personal batch
    loading, `both`-mode controls, and Android local/background queue playback.
-3. Implement Android standalone direct-login and on-device scheduling.
-4. Finish M7: Emby connector, dayparting, RDS metadata, optional idents.
+2. Implement Android standalone direct-login and on-device scheduling.
+3. Finish M7: Emby connector, dayparting, RDS metadata, optional idents.
+4. Cut the next patch release from accumulated fixes; do not retag published
+   versions.
 
 ### Security and account polish
 
@@ -274,9 +279,9 @@ On Windows PowerShell, invoke `.\gradlew.bat` instead of `./gradlew`.
 ```text
 Continue OwnFM from C:\dev\ownfm. Read docs/status.md and this handoff first.
 
-The 0.1.0 release candidate is validated locally but not published. Do not assume
-older notes about flaky ICY metadata or shipped Android standalone mode are
-current.
+The 0.1.1 public preview is published (repo and GHCR packages public). Do not
+assume older notes about flaky ICY metadata or shipped Android standalone mode
+are current.
 
 1. Choose a bounded task from docs/status.md or docs/todo.md.
 2. Inspect the relevant implementation and tests before editing.

@@ -14,7 +14,8 @@ decades, custom mixes with weights — then runs them 24/7 in two modes:
   (phone + Android TV). Android connected mode is available; standalone mode
   (direct media-server login with no OwnFM host) is in progress.
 
-> Status: **0.1.0 public-preview release candidate (not yet published)**.
+> Status: **0.1.1 public preview (published 2026-12-15; first preview 0.1.0
+> shipped 2026-12-03)**.
 > Broadcast and personal modes, the web player, and Android connected mode are
 > available; Android standalone and remaining M7 features are in progress. See
 > [docs/status.md](docs/status.md) for the current capability matrix and validation
@@ -114,16 +115,16 @@ Generate the separate AES credential key with
 Back up `CREDENTIALS_ENCRYPTION_KEY`; losing it makes stored media credentials
 unreadable. Existing plaintext credentials are migrated automatically on startup.
 
-### Use a published image (after release)
+### Use a published image
 
-The release workflow is configured to publish three AMD64/ARM64 images: the
-OwnFM server, Icecast, and Liquidsoap. After `v0.1.0` is published, download the
-standalone Compose file and example environment—no repository checkout or
+The release workflow publishes three AMD64/ARM64 images: the OwnFM server,
+Icecast, and Liquidsoap. Download the standalone Compose file and example
+environment for the latest release (`v0.1.1`)—no repository checkout or
 `engine/` files are needed:
 
 ```bash
-curl -fLO https://github.com/scohoe/ownfm/releases/download/v0.1.0/docker-compose.release.yml
-curl -fLo .env.example https://github.com/scohoe/ownfm/releases/download/v0.1.0/default.env.example
+curl -fLO https://github.com/scohoe/ownfm/releases/download/v0.1.1/docker-compose.release.yml
+curl -fLo .env.example https://github.com/scohoe/ownfm/releases/download/v0.1.1/default.env.example
 cp .env.example .env
 # Edit .env and replace every required secret.
 docker compose -f docker-compose.release.yml up -d
@@ -168,7 +169,7 @@ All configuration is via environment variables (see [.env.example](.env.example)
 
 | Variable                        | Default                    | Description                                                        |
 | ------------------------------- | -------------------------- | ------------------------------------------------------------------ |
-| `OWNFM_VERSION`                 | `0.1.0`                    | Published image version used by `docker-compose.release.yml`       |
+| `OWNFM_VERSION`                 | `0.1.1`                    | Published image version used by `docker-compose.release.yml`       |
 | `SERVER_PORT`                   | `4550`                     | HTTP port for API + web UI                                         |
 | `ADMIN_USER`                    | `admin`                    | Admin username                                                     |
 | `ADMIN_PASSWORD`                | _(required in production)_ | Initial admin password; production rejects empty values            |
@@ -380,7 +381,7 @@ Full reference: [docs/api.md](docs/api.md). Quick summary:
 ## Milestone status
 
 See [docs/status.md](docs/status.md) for the full project-status report, including
-release readiness and the 2026-11-29 validation snapshot.
+release readiness and the 2026-12-15 validation snapshot.
 
 | Milestone                     | Status | Notes                                                        |
 | ----------------------------- | ------ | ------------------------------------------------------------ |

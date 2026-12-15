@@ -81,7 +81,7 @@
         <div class="hero__copy reveal">
           <div class="pill">
             <span class="pill__dot"></span>
-            Self-hosted &nbsp;·&nbsp; Open source &nbsp;·&nbsp; v0.1.0 preview
+            Self-hosted &nbsp;·&nbsp; Open source &nbsp;·&nbsp; v0.1.1 preview
           </div>
 
           <h1 class="hero__title">
@@ -331,7 +331,7 @@
           <div class="quickstart__copy">
             <p class="eyebrow">Up and running</p>
             <h2>From zero to radio in <span class="gradient-text">three commands.</span></h2>
-            <p>All you need is Docker and a media server reachable from the host. The stack brings up the API, the web player, Liquidsoap, and Icecast together.</p>
+            <p>All you need is Docker and a media server reachable from the host. Pull the published images — no clone or build — and the stack brings up the API, the web player, Liquidsoap, and Icecast together.</p>
             <a class="text-link" href="docs/deployment/">
               Full deployment guide <span aria-hidden="true">→</span>
             </a>
@@ -343,11 +343,11 @@
               <span class="terminal__title">bash</span>
               <button class="copy-btn" id="copy-quickstart" aria-label="Copy quick start commands">Copy</button>
             </div>
-            <pre><code id="quickstart-code"><span class="c"># clone &amp; launch the full stack</span>
-git clone https://github.com/scohoe/ownfm.git
-<span class="k">cd</span> ownfm
-cp .env.example .env   <span class="c"># replace all required secrets</span>
-docker compose up -d --build
+            <pre><code id="quickstart-code"><span class="c"># download the published release stack (v0.1.1)</span>
+curl -fLO https://github.com/scohoe/ownfm/releases/download/v0.1.1/docker-compose.release.yml
+curl -fLo .env.example https://github.com/scohoe/ownfm/releases/download/v0.1.1/default.env.example
+cp .env.example .env   <span class="c"># replace every required secret</span>
+docker compose -f docker-compose.release.yml up -d
 
 <span class="c"># open http://localhost:4550</span>
 curl localhost:4550/healthz</code></pre>

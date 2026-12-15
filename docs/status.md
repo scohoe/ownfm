@@ -7,14 +7,14 @@ sidebar_position: 2
 
 # OwnFM — Project status
 
-> **Reviewed:** 2026-11-29
+> **Reviewed:** 2026-12-15
 >
-> **Version:** `0.1.0`
+> **Version:** `0.1.1`
 >
-> **Stage:** public-preview release candidate, not yet published
+> **Stage:** public preview, published
 
 This page is a snapshot of the implementation and the checks run during the
-2026-11-29 review. It distinguishes working features from reserved or unfinished
+2026-12-15 review. It distinguishes working features from reserved or unfinished
 ones so the landing page, README, and public documentation tell the same story.
 
 ## At a glance
@@ -26,9 +26,11 @@ station rules; endless personal queues; shared Icecast MP3 broadcasts; and
 OpenSubsonic/M3U integration for existing clients.
 
 The main unfinished areas are Android standalone mode and the remaining M7 work:
-Emby, dayparting, RDS metadata, and top-of-hour idents. The `0.1.0` release
-metadata and publishing workflow are prepared, but the repository was still
-private and no version tag or GitHub Release was available at review time.
+Emby, dayparting, RDS metadata, and top-of-hour idents. The repository and the
+three GHCR packages are public. `v0.1.0` was published on 2026-12-03 with the
+standalone Compose file and example environment attached as release assets;
+`v0.1.1` (2026-12-15) is a packaging/documentation patch that fixes the Docker
+`latest` tagging for `0.x` releases and corrects the download URLs.
 
 ## Milestone status
 
@@ -71,7 +73,7 @@ private and no version tag or GitHub Release was available at review time.
 
 ## Validation snapshot
 
-The following checks were run against the working tree on 2026-11-29:
+The following checks were run against the working tree on 2026-12-15:
 
 | Check                                                    | Result        | Scope                                                                                     |
 | -------------------------------------------------------- | ------------- | ----------------------------------------------------------------------------------------- |
@@ -81,12 +83,12 @@ The following checks were run against the working tree on 2026-11-29:
 | `npm run docs:typecheck`                                 | Passed        | Docusaurus configuration, theme, and TypeScript.                                          |
 | `npm run docs:build`                                     | Passed        | Static documentation generated into `site/docs/` with the standard webpack/SSG pipeline.  |
 | `npm run docs:check`                                     | Passed        | 12 expected pages exist and no generated HTML contains a Docusaurus runtime-error screen. |
-| `npm run release:check`                                  | Passed        | Version, changelog, Android, landing-page, and Compose metadata agree at `0.1.0`.         |
+| `npm run release:check`                                  | Passed        | Version, changelog, Android, landing-page, and Compose metadata agree at `0.1.1`.         |
 | `npm run format:check`                                   | Passed        | Root formatting check.                                                                    |
 | `docker compose config -q`                               | Passed        | Source-build Compose stack.                                                               |
 | `docker compose -f docker-compose.release.yml config -q` | Passed        | Standalone published-image Compose file.                                                  |
 | `android/gradlew.bat lint`                               | Passed        | Android lint, including debug compilation.                                                |
-| `gh release view v0.1.0` / remote tags                   | Not published | No GitHub Release or remote version tag was found.                                        |
+| `gh release view v0.1.0` / remote tags                   | Published     | `v0.1.0` published 2026-12-03 with both release assets; GHCR `0.1.0` images anonymously pullable. |
 
 These results do not replace a clean-clone Docker smoke test or live playback
 verification against a real media server. Container image builds, stack smoke
@@ -95,22 +97,28 @@ claimed by this review.
 
 ## Release readiness
 
-The repository is internally consistent at `0.1.0`:
+The repository is internally consistent at `0.1.1`:
 
 - root, server, web, and docs-site package versions match;
-- GPL-3.0 is applied, but the GitHub repository is currently private;
+- the GitHub repository and all three GHCR packages (`ownfm`, `ownfm-icecast`,
+  `ownfm-liquidsoap`) are public and anonymously pullable;
+- GPL-3.0 is applied;
 - Android `versionName`, the landing-page version, `.env.example`, and the
   changelog agree;
 - `docker-compose.release.yml` references the three versioned GHCR images and
   does not require repository engine bind mounts;
-- the release workflow is configured for AMD64/ARM64 images, SBOMs, provenance,
-  smoke tests, and a GitHub Release with the standalone Compose file.
+- the release workflow publishes AMD64/ARM64 images with SBOMs and provenance,
+  smoke-tests the standalone stack, and creates the GitHub Release with the
+  standalone Compose file and example environment attached.
 
-Publication is the remaining distribution step. Make the repository and all
-three GHCR packages public, then create the tag and Release. Until that happens,
-the `/releases/latest` links lead to the repository's Releases area rather than
-downloadable assets, and the published-image deployment commands are not yet
-usable. Use the source-build quick start in the meantime.
+`v0.1.0` was published on 2026-12-03 (release workflow run green; assets
+downloadable). `v0.1.1` fixes the one packaging defect from that release — a
+Docker `latest` tag was published for the `0.x` line — and syncs the in-repo
+documentation with the published state. The landing-page `/releases/latest`
+links resolve to the newest non-prerelease GitHub Release and the
+published-image commands in the README and deployment guide are usable as
+written. Fix forward with patch releases; do not retag or overwrite a published
+image version.
 
 ## Known limitations and reserved features
 
@@ -166,18 +174,17 @@ usable. Use the source-build quick start in the meantime.
 
 ## Next work
 
-1. Make the repository/GHCR packages public and publish `v0.1.0` after a
-   clean-clone/full-stack smoke test and green CI; attach a signed Android APK if
-   Android artifacts are part of the release.
-2. Fix client-parity gaps: non-admin main Player access, endless personal batch
+1. Fix client-parity gaps: non-admin main Player access, endless personal batch
    loading, `both`-mode controls, and Android local/background queue playback.
-3. Finish Android standalone mode and TV/Leanback parity.
-4. Implement the remaining M7 features: Emby, dayparting, RDS, and optional
+2. Finish Android standalone mode and TV/Leanback parity; decide whether to
+   build, sign, and attach an Android APK release artifact.
+3. Implement the remaining M7 features: Emby, dayparting, RDS, and optional
    idents.
-5. Complete rule/UI parity, cache lifecycle, security, and player-setting work in
+4. Complete rule/UI parity, cache lifecycle, security, and player-setting work in
    `docs/todo.md`.
-6. Expand automated and live integration coverage for the web UI, Android,
-   media servers, external radio clients, and Cast.
+5. Expand automated and live integration coverage for the web UI, Android,
+   media servers, external radio clients, and Cast, and set the production
+   `DOCS_URL` for the documentation build.
 
 ## Keeping this page current
 

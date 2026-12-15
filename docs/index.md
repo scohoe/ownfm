@@ -25,9 +25,10 @@ artists, decades, custom mixes with weights — then runs them 24/7 in two modes
 
 :::warning[In development]
 
-The core server, broadcast engine, and web player are available. Android
-connected mode is a basic scaffold; endless local/background playback, Android
-standalone mode, and the remaining M7 features are still in progress. See [Project status](./status.md) for the full capability matrix,
+OwnFM `0.1.1` is a published public preview (2026-12-15). The core server,
+broadcast engine, and web player are available; Android connected mode is a
+basic scaffold; endless local/background playback, Android standalone mode, and
+the remaining M7 features are still in progress. See [Project status](./status.md) for the full capability matrix,
 validation results, and release state.
 
 :::

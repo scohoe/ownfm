@@ -8,14 +8,14 @@ release. It covers the three things that need to line up: the **license**, the
 
 ## 0. Scope the first release
 
-OwnFM **0.1.0** is prepared as the first public preview. Broadcast/personal
-modes, the web player, and Android connected mode are available; Android
-standalone and some M7 features remain open. At the 2026-11-29 review the
-repository was still private and no tag or GitHub Release existed. Do not frame
-this as a published or "1.0 stable" release until the publication steps below
-are complete.
+OwnFM **0.1.1** is the current published public preview (`v0.1.0` shipped
+2026-12-03; `v0.1.1` on 2026-12-15 fixed its Docker `latest` tagging and doc
+URLs). Broadcast/personal modes, the web player, and Android connected mode are
+available; Android standalone and some M7 features remain open. Do not frame
+the `0.x` line as a "1.0 stable" release.
 
-- Release tag: **`v0.1.0`**. It must match the root, `server/`, `web/`, and
+- Release tag: **`v0.1.1`** (next patch: bump every surface below to the new
+  version before tagging). The tag must match the root, `server/`, `web/`, and
   `docs-site/` package versions, Android `versionName`, and the landing-page pill.
 - Use [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
   - `PATCH` — bug fixes only.
@@ -64,9 +64,10 @@ files — not required to enforce the license.
 
 - [ ] **Clean up the working tree.** Commit, stash, or discard in-progress edits
       first so the tag points at a known state.
-- [ ] **Public visibility.** Make the GitHub repository public and make the
-      `ownfm`, `ownfm-icecast`, and `ownfm-liquidsoap` GHCR packages public.
-- [ ] **CI green.** `.github/workflows/ci.yml` must pass: formatting, release metadata,
+- [x] **Public visibility.** The GitHub repository and the `ownfm`,
+      `ownfm-icecast`, and `ownfm-liquidsoap` GHCR packages are public
+      (verified anonymously pullable for `0.1.0`).
+- [x] **CI green.** `.github/workflows/ci.yml` must pass: formatting, release metadata,
       server typecheck + tests, web typecheck + build, docs typecheck + build +
       artifact check, `docker compose config -q`, production-image smoke test,
       and Android lint.
@@ -77,8 +78,9 @@ files — not required to enforce the license.
 - [ ] **Version consistency.** Run `npm run release:check`. It verifies root,
       `server/`, `web/`, and `docs-site/` manifests, Android `versionName`, the
       landing-page pill, the dated changelog heading, and the tag when present.
-- [ ] **CHANGELOG.md** — keep the dated `## [0.1.0] - 2026-11-28` section and
-      entries under "Added / Changed / Fixed / Security".
+- [x] **CHANGELOG.md** — keep the dated `## [0.1.1] - 2026-12-15` and
+      `## [0.1.0] - 2026-12-03` sections and entries under
+      "Added / Changed / Fixed / Security".
 - [ ] **Docs state.** Update the status line near the top of `README.md`,
       `docs/status.md`, the milestone table, and `docs/agent-handoff.md` so they
       don't promise unfinished features as shipped.
@@ -94,12 +96,12 @@ files — not required to enforce the license.
 ## 3. Cut the source release
 
 ```bash
-# 1. commit the pre-flight changes, then tag
-git tag -a v0.1.0 -m "OwnFM v0.1.0 — public preview"
-git push origin v0.1.0
+# 1. commit the pre-flight changes, then tag (shown for v0.1.1)
+git tag -a v0.1.1 -m "OwnFM v0.1.1 — public preview patch"
+git push origin v0.1.1
 
 # 2. create the GitHub Release (curated notes from RELEASE_NOTES.md)
-gh release create v0.1.0 --title "OwnFM v0.1.0" --notes-file RELEASE_NOTES.md
+gh release create v0.1.1 --title "OwnFM v0.1.1" --notes-file RELEASE_NOTES.md
 ```
 
 If you use the workflow below, it creates the GitHub Release for you — just
@@ -169,15 +171,15 @@ transition separately before release.
   after all checks succeed.
 
 Required repo settings: **Settings → Actions → General → Workflow permissions →
-Read and write permissions**, and (for a private repo)
-**Settings → Packages** → make `ownfm`, `ownfm-icecast`, and `ownfm-liquidsoap`
-**Public**.
+Read and write permissions**. For the first release, also verify under
+**Settings → Packages** that `ownfm`, `ownfm-icecast`, and `ownfm-liquidsoap`
+are **Public** (done for `0.1.0`; later releases inherit package visibility).
 
 Users consume a fixed version without building or cloning the repository:
 
 ```bash
-curl -fLO https://github.com/scohoe/ownfm/releases/download/v0.1.0/docker-compose.release.yml
-curl -fLo .env.example https://github.com/scohoe/ownfm/releases/download/v0.1.0/default.env.example
+curl -fLO https://github.com/scohoe/ownfm/releases/download/v0.1.1/docker-compose.release.yml
+curl -fLo .env.example https://github.com/scohoe/ownfm/releases/download/v0.1.1/default.env.example
 cp .env.example .env
 # Replace every required secret in .env.
 docker compose -f docker-compose.release.yml up -d
@@ -213,9 +215,9 @@ cd android
 
 ## 6. After publishing
 
-- Verify the version pill in `site/index.html` (`v0.1.0`) and redeploy the
-  landing page. The download buttons already point at
-  `/releases/latest`, so they start working the moment the Release is public.
+- Verify the version pill in `site/index.html` (`v0.1.1`) and redeploy the
+  landing page. The download buttons point at `/releases/latest`, which
+  resolves to the newest non-prerelease GitHub Release once it is published.
 - Verify all three published image tags in `docs/deployment.md`.
 - Announce the release and watch Issues for install/setup problems.
 - Fix forward with `v0.1.1` patches; don't retag or overwrite a published image
@@ -226,8 +228,11 @@ cd android
 ## TL;DR — recommended order
 
 1. **GPL-3.0 is in place** (`LICENSE` + README + site footer).
-2. Commit everything, verify all versions are `0.1.0`, green CI, clean-clone smoke test.
-3. Push tag `v0.1.0` → the release workflow publishes all three GHCR images,
+2. Commit everything, verify all versions match the release (`0.1.1`), green CI,
+   clean-environment smoke tests via the release workflow.
+3. Push the tag (`v0.1.1`) → the release workflow publishes all three GHCR images,
    smoke-tests the standalone stack, and creates the GitHub Release.
-4. Make all three GHCR packages public; attach the Android APK.
-5. Update the landing page version and redeploy; share the link.
+4. All three GHCR packages are public; attach a signed Android APK when that
+   artifact is adopted.
+5. Update the landing page version, rebuild `site/docs/`, redeploy, and share
+   the link.

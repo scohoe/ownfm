@@ -35,31 +35,32 @@ with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'
 Generate the credential key separately with
 `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"`.
 
-### Deploy a published release (after publication)
+### Deploy a published release
 
-The release workflow is configured to publish AMD64/ARM64 images for the server,
-Icecast, and Liquidsoap. Once `v0.1.0` is published, the Icecast/Liquidsoap images
-will include the required configuration and supervisor, so a release deployment
-will not need a repository checkout or any `engine/` files:
+The release workflow publishes AMD64/ARM64 images for the server, Icecast, and
+Liquidsoap. The Icecast/Liquidsoap images include the required configuration and
+supervisor, so a release deployment does not need a repository checkout or any
+`engine/` files. Download the standalone Compose file and example environment
+for the current release (`v0.1.1`):
 
 ```bash
-curl -fLO https://github.com/scohoe/ownfm/releases/download/v0.1.0/docker-compose.release.yml
-curl -fLo .env.example https://github.com/scohoe/ownfm/releases/download/v0.1.0/default.env.example
+curl -fLO https://github.com/scohoe/ownfm/releases/download/v0.1.1/docker-compose.release.yml
+curl -fLo .env.example https://github.com/scohoe/ownfm/releases/download/v0.1.1/default.env.example
 cp .env.example .env
 # Replace every required secret in .env.
 docker compose -f docker-compose.release.yml up -d
 ```
 
-`OWNFM_VERSION` selects the release tag (default `0.1.0`). The three GHCR packages
-must be public for anonymous pulls. Icecast 2.4.4 and Liquidsoap 2.4.6 are pinned
-by digest in the sidecar Dockerfiles.
+`OWNFM_VERSION` selects the release tag (default `0.1.1`). The three GHCR
+packages are public for anonymous pulls. Icecast 2.4.4 and Liquidsoap 2.4.6 are
+pinned by digest in the sidecar Dockerfiles.
 
 :::note[Release availability]
 
-At the 2026-11-29 review, the repository was private and no `v0.1.0` tag or
-GitHub Release had been published. Use the source-build instructions above until
-publication; see
-[Project status](./status.md#release-readiness) for the release checklist state.
+`v0.1.0` was published on 2026-12-03 and `v0.1.1` on 2026-12-15, each with the
+standalone Compose file and example environment attached. Pin an explicit
+version: the `0.x` line intentionally does not publish a Docker `latest` tag.
+See [Project status](./status.md#release-readiness) for the release state.
 
 :::
 

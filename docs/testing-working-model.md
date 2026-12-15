@@ -112,7 +112,7 @@ docker compose down          # keep data
 docker compose down -v       # also remove volumes
 ```
 
-## Automated baseline (2026-11-29)
+## Automated baseline (2026-12-15)
 
 The following checks passed during the project-status review:
 

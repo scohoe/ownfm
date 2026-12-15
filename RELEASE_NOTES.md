@@ -1,13 +1,29 @@
-# OwnFM v0.1.0 — public preview
+# OwnFM v0.1.1 — public preview patch
 
 OwnFM turns your Navidrome/Subsonic, Jellyfin, or Plex library into 24/7 radio
-stations you create yourself. This is the first public preview: broadcast and
-personal modes, the web player, and Android connected mode are available.
+stations you create yourself. This patch release follows the `v0.1.0` public
+preview (2026-12-03): broadcast and personal modes, the web player, and Android
+connected mode are available.
 
 > This is a preview release, not a "1.0 stable" claim. See
 > [Project status](docs/status.md) for the capability matrix and known gaps.
 
-## Highlights
+## What changed since 0.1.0
+
+No application-code changes. This release corrects the packaging and
+documentation that shipped with `0.1.0`:
+
+- **Docker `latest` tag fixed** — the release workflow no longer publishes
+  `latest` for `0.x` releases (the `0.1.0` images briefly carried one).
+  Reserve `latest` for stable `1.x`+ releases; pin `0.1.1` explicitly.
+- **Download URLs corrected** — the example environment is published as
+  `default.env.example` (GitHub renames dotfile release assets); the commands
+  below use the correct name.
+- **Documentation synced** — README, project status, deployment guide, and
+  landing page now reflect the published state (public repository and GHCR
+  packages, `v0.1.0` shipped 2026-12-03).
+
+Highlights carried over from `0.1.0`:
 
 - **Multi-backend connectors** — Subsonic/OpenSubsonic (Navidrome and compatible
   servers), Jellyfin, and Plex with plex.tv OAuth.
@@ -28,16 +44,16 @@ personal modes, the web player, and Android connected mode are available.
 
 Published by the release workflow on this tag:
 
-- `ghcr.io/scohoe/ownfm:0.1.0` — API + built web UI
-- `ghcr.io/scohoe/ownfm-icecast:0.1.0` — Icecast with OwnFM configuration
-- `ghcr.io/scohoe/ownfm-liquidsoap:0.1.0` — Liquidsoap supervisor
+- `ghcr.io/scohoe/ownfm:0.1.1` — API + built web UI
+- `ghcr.io/scohoe/ownfm-icecast:0.1.1` — Icecast with OwnFM configuration
+- `ghcr.io/scohoe/ownfm-liquidsoap:0.1.1` — Liquidsoap supervisor
 
 Start from the standalone Compose file and example environment attached to this
 release:
 
 ```bash
-curl -fLO https://github.com/scohoe/ownfm/releases/download/v0.1.0/docker-compose.release.yml
-curl -fLo .env.example https://github.com/scohoe/ownfm/releases/download/v0.1.0/default.env.example
+curl -fLO https://github.com/scohoe/ownfm/releases/download/v0.1.1/docker-compose.release.yml
+curl -fLo .env.example https://github.com/scohoe/ownfm/releases/download/v0.1.1/default.env.example
 cp .env.example .env
 # Replace every required secret before starting.
 docker compose -f docker-compose.release.yml up -d

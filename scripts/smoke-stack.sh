@@ -36,7 +36,7 @@ if [ "$mode" = "local" ]; then
   export OWNFM_ICECAST_IMAGE="ownfm-icecast:ci"
   export OWNFM_LIQUIDSOAP_IMAGE="ownfm-liquidsoap:ci"
 else
-  export OWNFM_VERSION="${OWNFM_VERSION:-0.1.0}"
+  export OWNFM_VERSION="${OWNFM_VERSION:-0.1.1}"
 fi
 
 cleanup() {
@@ -63,7 +63,7 @@ try {
   const health = JSON.parse(process.argv[1]);
   assert(health.ok === true, "ok must be true");
   assert(health.openMode === false, "openMode must be false");
-  assert(health.version === "0.1.0", `unexpected version: ${health.version}`);
+  assert(health.version === "0.1.1", `unexpected version: ${health.version}`);
 } catch (error) {
   console.error(`Health check failed: ${error.message}`);
   process.exit(1);

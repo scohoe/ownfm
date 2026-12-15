@@ -2,7 +2,7 @@
 
 > **Historical plan:** 2026-11-09. This document preserves the original scope
 > and milestone plan; it is not the current implementation status. See
-> [`status.md`](status.md) for the 2026-11-29 capability matrix and
+> [`status.md`](status.md) for the 2026-12-15 capability matrix and
 > [`agent-handoff.md`](agent-handoff.md) for the current engineering handoff.
 >
 > **Original status:** Plan for handoff · **Owner:** user · **Date:** 2026-11-09

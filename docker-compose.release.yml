@@ -8,7 +8,7 @@ x-logging: &default-logging
 
 services:
   server:
-    image: ghcr.io/scohoe/ownfm:${OWNFM_VERSION:-0.1.0}
+    image: ghcr.io/scohoe/ownfm:${OWNFM_VERSION:-0.1.1}
     logging: *default-logging
     read_only: true
     tmpfs:
@@ -54,7 +54,7 @@ services:
     restart: unless-stopped
 
   icecast:
-    image: ghcr.io/scohoe/ownfm-icecast:${OWNFM_VERSION:-0.1.0}
+    image: ghcr.io/scohoe/ownfm-icecast:${OWNFM_VERSION:-0.1.1}
     logging: *default-logging
     ports:
       - "${ICECAST_PORT:-8000}:8000"
@@ -65,7 +65,7 @@ services:
     restart: unless-stopped
 
   liquidsoap:
-    image: ghcr.io/scohoe/ownfm-liquidsoap:${OWNFM_VERSION:-0.1.0}
+    image: ghcr.io/scohoe/ownfm-liquidsoap:${OWNFM_VERSION:-0.1.1}
     logging: *default-logging
     depends_on:
       icecast:

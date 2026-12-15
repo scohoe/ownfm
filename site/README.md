@@ -47,10 +47,9 @@ and replace the owner/name if the repo moves. The important ones:
 | Support section       | `#support`                                        | nav, footer                        |
 | Donation links (4×)   | Ko-fi, Buy Me a Coffee, Liberapay, Patreon        | support section, footer            |
 
-> The `/releases/latest` URL works as soon as you publish your first GitHub
-> Release. Until then it opens the repository's Releases tab. As of the
-> 2026-11-29 status review, `0.1.0` was release-prepared but no tag or GitHub
-> Release existed, and the repository was still private.
+> The `/releases/latest` URL resolves to the newest non-prerelease GitHub
+> Release. `v0.1.0` was published 2026-12-03 and `v0.1.1` on 2026-12-15; the
+> repository and all three GHCR packages are public.
 
 ### Donation links
 
@@ -67,11 +66,10 @@ Note the Buy Me a Coffee handle is `scohoeo` (two "o"s). The same four accounts
 are listed in the root `README.md` and configured for GitHub's Sponsor button in
 `.github/FUNDING.yml`; update all three when an account changes.
 
-Before publishing the public preview, make the repository and all three GHCR
-packages public. The landing page labels the version as a preview and links to
-release/status information rather than promising that downloadable assets already
-exist. Set the real production URL in `index.html` social metadata (`og:url` and
-an `og:image`) before launch; the repository URL is not a site canonical URL.
+The repository and all three GHCR packages are public, and the landing page
+version pill (`v0.1.1`) is kept in sync by `npm run release:check`. Set the
+real production URL in `index.html` social metadata (`og:url` and an `og:image`)
+before launch; the repository URL is not a site canonical URL.
 
 If you'd rather serve docs alongside the landing page, point the "Docs" links
 at your own host instead.

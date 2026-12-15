@@ -1,8 +1,9 @@
 # OwnFM — To-do and backlog
 
-> **Last reviewed:** 2026-11-29
+> **Last reviewed:** 2026-12-15
 >
-> **Release:** `0.1.0` release candidate; not yet published
+> **Release:** `0.1.1` public preview, published 2026-12-15 (`0.1.0` shipped
+> 2026-12-03)
 
 This is the internal task list. The public capability matrix and validation
 baseline live in [`status.md`](status.md).
@@ -10,16 +11,21 @@ baseline live in [`status.md`](status.md).
 ## Release preparation
 
 - [x] Align root/server/web/docs-site versions, Android `versionName`, landing
-      page, `.env.example`, Compose image tags, and changelog at `0.1.0`.
+      page, `.env.example`, Compose image tags, and changelog at the current
+      release (`0.1.1`).
 - [x] Add the standalone release Compose file and self-contained sidecar images.
 - [x] Configure multi-architecture image publishing, SBOMs, provenance, and smoke
       tests in `.github/workflows/release.yml`.
 - [x] Apply GPL-3.0 across the repository, README, and landing page.
-- [ ] Make the private GitHub repository public for the public preview.
-- [ ] Make `ownfm`, `ownfm-icecast`, and `ownfm-liquidsoap` GHCR packages public.
-- [ ] Run a clean-clone/full-stack smoke test and confirm green CI.
+- [x] Make the GitHub repository public for the public preview.
+- [x] Make `ownfm`, `ownfm-icecast`, and `ownfm-liquidsoap` GHCR packages public
+      (verified anonymously pullable).
+- [x] Run the release workflow's clean-environment image/stack smoke tests and
+      confirm green CI for `v0.1.0`.
 - [ ] Decide whether to build, sign, and attach an Android APK/AAB.
-- [ ] Tag `v0.1.0`, publish the GitHub Release, and verify all download/image URLs.
+- [x] Tag `v0.1.0` (2026-12-03), publish the GitHub Release, and verify all
+      download/image URLs; `v0.1.1` (2026-12-15) fixes the `0.x` Docker
+      `latest` tagging and doc URLs from that release.
 - [ ] Set the production `DOCS_URL`, rebuild `site/docs/`, and publish the landing
       page and documentation together.
 

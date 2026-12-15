@@ -1,6 +1,6 @@
 {
   "name": "ownfm",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "24/7 personal radio stations built from your own media server.",
   "type": "module",
